@@ -16,7 +16,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | Phase | Nodes | Status |
 |---|---|---|
 | 0 | 10 | 9 Implemented (documents), 1 Not started (review) |
-| 1 | 17 | Not started |
+| 1 | 17 | 1 Tested (P1-LN00, awaiting review), 16 Not started |
 | 2 | 38 | Not started |
 | 3 | 28 | Not started |
 | 4 | 13 | Not started |
@@ -41,7 +41,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 
 | ID | Name | Objective | Depends on | Status |
 |---|---|---|---|---|
-| P1-LN00 | Repository scaffold and tooling | Monorepo, TypeScript, lint, boundary checks, CI, local Postgres | P0-LN10 | NS |
+| P1-LN00 | Repository scaffold and tooling | Monorepo, TypeScript, lint, boundary checks, CI, local Postgres | P0-LN10 | TE |
 | P1-LN11 | Platform kernel | Config, logging, error envelope, validation, Money/ids/clock, migrations runner | P1-LN00 | NS |
 | P1-LN12 | Outbox, idempotency and event primitives | Transactional outbox, relay, idempotency keys, processed events | P1-LN11 | NS |
 | P1-LN01 | Organisation data model | Organisations with currency, timezone, fiscal settings | P1-LN11 | NS |
@@ -179,3 +179,15 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | Node | Date | Commit | Test command and result | Reviewer |
 |---|---|---|---|---|
 | P0-LN01…P0-LN09 | 2026-11-13 | n/a (no git repo yet) | Documents written; automated register check recorded below | pending (P0-LN10) |
+| P1-LN00 | 2026-11-13 | 90be7d7 | Clean clone: `pnpm install --frozen-lockfile`, `format:check`, `lint`, `build`, `typecheck` green; `CI=true TEST_DATABASE_URL=… pnpm test` → 6 files, 21 tests passed (env schema 6, health controller 3, contracts 3, boundary lint 4, boot failure 1, API integration 4); CI guard verified to fail when `TEST_DATABASE_URL` unset; live server: `/health` 200, `/ready` 200 with DB and 503 without; `pnpm audit --prod` no known vulnerabilities | pending review |
+
+### P1-LN00 acceptance criteria → evidence
+| Criterion | Evidence |
+|---|---|
+| install/lint/typecheck/test/build green locally and in CI | Local and clean-clone runs above. The GitHub Actions workflow (`.github/workflows/ci.yml`) is written but **has not run**: there is no remote repository yet |
+| Import of another module's internal file fails lint | `tools/tests/boundaries.test.ts` (deep import, relative escape, public entry allowed) |
+| README quick start works from a clean clone | Same commands executed in a fresh clone (compose step replaced by a local PostgreSQL because Docker is unavailable here, so `docker-compose.yml` is untested) |
+| Env validation fails boot on missing variables | `apps/api/src/boot.test.ts` (exit code 1, names variable), `env.test.ts` (no value echoed) |
+| `/ready` fails when DB is down | `health.integration.test.ts`, live server check |
+
+Known limitations: CI workflow and `docker-compose.yml` unexercised; no Playwright/E2E yet (P1-LN15); web has no unit tests (placeholder page only).
