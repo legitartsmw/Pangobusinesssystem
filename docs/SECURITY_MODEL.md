@@ -1,0 +1,54 @@
+# Security Model
+
+## 1. Principles
+Defence in depth; deny by default; least privilege; every automated or human action attributable; secrets never in source.
+
+## 2. Identity and sessions (ADR-0008)
+Argon2id passwords, server-side sessions in PostgreSQL, `HttpOnly`/`Secure`/`SameSite=Lax` cookies, CSRF protection, login throttling, session revocation, MFA-ready schema.
+
+## 3. Multi-tenancy (ADR-0003)
+Authoritative isolation is PostgreSQL RLS (forced) keyed by `app.org_id`, set per transaction from the authenticated session. Application-layer tenant context and composite FKs add independent layers. Cross-tenant requests behave as `404`, not `403`.
+
+## 4. Authorisation
+- **RBAC with permission codes.** Roles are bundles of permissions per organisation. System roles (Owner, Admin, Accountant, Sales, Cashier, Storekeeper, Procurement, HR, Viewer) are seeded and cloneable.
+- **Scope:** permissions are granted with a scope — `own`, `branch`, or `organization`. Membership has branch assignments.
+- **Approval hierarchies:** thresholds per action type and branch (e.g. adjustment value > MWK X requires Manager; > Y requires Owner). The requester can never approve their own request.
+- Enforced in application services (not just controllers) so jobs, imports and AI tools cannot bypass it. Every permission check has a test (permission matrix tests).
+
+## 5. Audit
+- `audit_events` append-only: actor type (user, system, automation, ai_approved), actor id, entity, action, before/after, request id, IP, user agent.
+- Ledger and stock tables carry `created_by`, `origin`, `request_id`; automation runs have `rule_run_id` and the authorising user/rule owner.
+- Audit rows cannot be updated or deleted by the application role.
+
+## 6. Data protection
+- TLS everywhere; HSTS.
+- Encryption at rest via the database/storage provider; application-level encryption for integration credentials (envelope encryption with a key from the secret manager).
+- PII minimisation in logs; redaction library for structured logs.
+- Backups encrypted; restore access limited and audited.
+- Data export/deletion procedures to support data-protection obligations (Malawi's data protection regime to be confirmed with counsel before launch).
+
+## 7. Application security checklist (enforced in CI/review)
+Input validation with Zod on every boundary; parameterised queries only (Kysely); output encoding in the web client; no `dangerouslySetInnerHTML` without review; file-upload type/size limits and malware scanning hook; SSRF protection on outbound webhooks; rate limiting; secure headers (CSP, X-Content-Type-Options, frame-ancestors); dependency audit and lockfile review; secret scanning; least-privilege DB roles.
+
+## 8. Secrets
+Environment variables injected by the host secret store; `.env.example` contains names only. Boot fails if required secrets are missing. Rotation procedure documented in the deployment guide.
+
+## 9. Threat model (initial)
+
+| Threat | Mitigation |
+|---|---|
+| Tenant A reads Tenant B | RLS forced, composite FKs, 404 semantics, tenant isolation test suite (P1-LN16) |
+| Privilege escalation by editing request IDs | permission + scope checks in services; ids validated against tenant context |
+| Replay / double submit of payments | idempotency keys + unique posting constraints |
+| Ledger tampering | immutability triggers, reversal-only corrections, audit |
+| Insider fraud (cash/stock) | approvals, variance alerts, anomaly detection, separation of duties |
+| Stolen session | short sliding expiry, rotation, revocation, MFA (Phase 5) |
+| Malicious import file | size/type limits, parsing in worker, row-level validation, no formula execution |
+| Prompt injection via data fields (AI) | AI acts through typed, permission-checked tools; no execution authority (ADR-0009) |
+| Webhook forgery | HMAC signatures with timestamp window |
+
+## 10. Backup and recovery
+See `DEPLOYMENT_GUIDE.md`: PITR, tested restores, RPO ≤ 15 min, RTO ≤ 4 h targets (to be confirmed by the owner).
+
+## 11. Compliance note
+Payroll, tax and data-protection rules are configuration plus professional verification; none is asserted as compliant by this document.

@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { EnvValidationError, loadEnv } from './env.js';
+
+const valid = { DATABASE_URL: 'postgres://user:s3cret@localhost:5432/db' };
+
+describe('loadEnv', () => {
+  it('applies defaults when only required variables are present', () => {
+    const env = loadEnv(valid);
+    expect(env).toMatchObject({
+      NODE_ENV: 'development',
+      HOST: '0.0.0.0',
+      PORT: 3000,
+      LOG_LEVEL: 'info',
+      DATABASE_URL: valid.DATABASE_URL,
+    });
+  });
+
+  it('coerces PORT from a string', () => {
+    expect(loadEnv({ ...valid, PORT: '8080' }).PORT).toBe(8080);
+  });
+
+  it('fails when DATABASE_URL is missing and names the variable', () => {
+    expect(() => loadEnv({})).toThrowError(EnvValidationError);
+    expect(() => loadEnv({})).toThrowError(/DATABASE_URL: is required/);
+  });
+
+  it('rejects an out-of-range PORT', () => {
+    expect(() => loadEnv({ ...valid, PORT: '70000' })).toThrowError(/PORT/);
+  });
+
+  it('rejects an unknown NODE_ENV', () => {
+    expect(() => loadEnv({ ...valid, NODE_ENV: 'staging' })).toThrowError(/NODE_ENV/);
+  });
+
+  it('rejects a non-postgres DATABASE_URL without echoing its value', () => {
+    const secret = 'mysql://admin:topsecret@host/db';
+    try {
+      loadEnv({ DATABASE_URL: secret });
+      expect.unreachable('should have thrown');
+    } catch (error) {
+      expect(error).toBeInstanceOf(EnvValidationError);
+      expect((error as Error).message).toMatch(/DATABASE_URL/);
+      expect((error as Error).message).not.toContain('topsecret');
+    }
+  });
+});

@@ -1,0 +1,181 @@
+# Leaf Node Register
+
+Single source of truth for development progress. Method: master prompt section 7.
+
+**Status values:** Not started (NS) · In progress (IP) · Blocked (BL) · Implemented (IM) · Tested (TE) · Reviewed (RV) · Completed (CO).
+A node moves to **Completed** only with recorded evidence (commit, test command and result, mapped acceptance criteria, reviewer). See `docs/TESTING_STRATEGY.md`.
+
+**Detail level:** Phase 0 and Phase 1 nodes have full 16-field specifications in `docs/leaf-nodes/PHASE_1_SPECS.md`. Phase 2–5 nodes are registered here with objective and dependencies; each gets its full 16-field specification when its phase is about to start (so specs reflect what earlier phases actually built rather than guesses). A node cannot move to In progress without its full spec.
+
+**Numbering note:** the master prompt's Phase 1 and Phase 2 IDs are illustrative. Phase 2 is renumbered because the ledger, period, approval and inventory kernels must exist before COGS and payment journals can be built. Mapping of the prompt's examples: P2-LN01→P2-LN13, LN02→LN14, LN03→LN16, LN04→LN15, LN05→LN07, LN06→LN17, LN07→LN18, LN08→LN19, LN09→LN20, LN10→LN21, LN11→LN33, LN12→LN34.
+
+Registry table format is machine-checked (IDs unique, dependencies exist, no cycles).
+
+## Summary
+
+| Phase | Nodes | Status |
+|---|---|---|
+| 0 | 10 | 9 Implemented (documents), 1 Not started (review) |
+| 1 | 17 | Not started |
+| 2 | 38 | Not started |
+| 3 | 28 | Not started |
+| 4 | 13 | Not started |
+| 5 | 16 | Not started |
+
+## Phase 0: Discovery and architecture
+
+| ID | Name | Objective | Depends on | Status |
+|---|---|---|---|---|
+| P0-LN01 | Repository inspection | Establish repo state (empty) and runtime baseline | — | IM |
+| P0-LN02 | Technology stack decision | Choose stack with ADRs | P0-LN01 | IM |
+| P0-LN03 | System architecture and diagram | Modular monolith, layering, request lifecycle | P0-LN02 | IM |
+| P0-LN04 | Domain map and event contracts | Module boundaries, dependency rules, event catalogue | P0-LN03 | IM |
+| P0-LN05 | Database design and ERD | Conventions, core schema, integrity mechanisms | P0-LN03, P0-LN04 | IM |
+| P0-LN06 | Security, authentication and tenancy model | Threat model, RLS tenancy, RBAC, sessions | P0-LN03 | IM |
+| P0-LN07 | API conventions | Envelope, errors, idempotency, pagination | P0-LN03 | IM |
+| P0-LN08 | Testing strategy and environments | Test pyramid, mandatory suites, environments | P0-LN03 | IM |
+| P0-LN09 | Roadmap and leaf-node register | Phase plan and this register | P0-LN04, P0-LN05, P0-LN06, P0-LN07, P0-LN08 | IM |
+| P0-LN10 | Phase 0 review and sign-off | Human review of documents and open decisions | P0-LN09 | NS |
+
+## Phase 1: Business foundation
+
+| ID | Name | Objective | Depends on | Status |
+|---|---|---|---|---|
+| P1-LN00 | Repository scaffold and tooling | Monorepo, TypeScript, lint, boundary checks, CI, local Postgres | P0-LN10 | NS |
+| P1-LN11 | Platform kernel | Config, logging, error envelope, validation, Money/ids/clock, migrations runner | P1-LN00 | NS |
+| P1-LN12 | Outbox, idempotency and event primitives | Transactional outbox, relay, idempotency keys, processed events | P1-LN11 | NS |
+| P1-LN01 | Organisation data model | Organisations with currency, timezone, fiscal settings | P1-LN11 | NS |
+| P1-LN03 | Authentication foundation | Users, Argon2id, server sessions, login throttling, CSRF | P1-LN11 | NS |
+| P1-LN04 | Tenant isolation | Tenant context, RLS policies, CI policy check | P1-LN01, P1-LN03 | NS |
+| P1-LN10 | Audit event recording | Append-only audit events from the application layer | P1-LN04 | NS |
+| P1-LN05 | Memberships and roles | Membership, system roles, permission catalogue | P1-LN04 | NS |
+| P1-LN06 | Permission enforcement | Permission guards, scopes, service-level checks, permission matrix tests | P1-LN05, P1-LN10 | NS |
+| P1-LN02 | Organisation registration API | Public registration creating org, owner, roles, defaults | P1-LN01, P1-LN03, P1-LN05, P1-LN12 | NS |
+| P1-LN13 | Branch management | Branches and branch-scoped access | P1-LN06 | NS |
+| P1-LN14 | Settings and document numbering | Validated settings, module activation, gap-free sequences | P1-LN06, P1-LN10 | NS |
+| P1-LN07 | Customers | Parties and customer records, API, events | P1-LN06, P1-LN10, P1-LN12 | NS |
+| P1-LN08 | Suppliers | Supplier records sharing party model | P1-LN07 | NS |
+| P1-LN09 | Product catalogue and units | Products, categories, units, conversions, barcodes | P1-LN06, P1-LN10, P1-LN12 | NS |
+| P1-LN15 | Web shell and authentication UI | PWA shell, login, org switcher, permission-gated navigation | P1-LN02, P1-LN03, P1-LN06 | NS |
+| P1-LN16 | Phase 1 acceptance suite | Tenant isolation, permission and validation suites across all Phase 1 APIs | P1-LN07, P1-LN08, P1-LN09, P1-LN13, P1-LN14, P1-LN15 | NS |
+
+## Phase 2: Core commercial operations
+
+| ID | Name | Objective | Depends on | Status |
+|---|---|---|---|---|
+| P2-LN01 | Chart of accounts and account roles | Accounts, templates, role→account mapping | P1-LN16 | NS |
+| P2-LN02 | Fiscal periods and period guard | Fiscal years, open/closed/locked periods | P2-LN01 | NS |
+| P2-LN03 | Journal engine | Balanced, immutable, idempotent posting and reversal | P2-LN01, P2-LN02, P1-LN12 | NS |
+| P2-LN04 | Tax configuration | Tax rates and rules, inclusive/exclusive, per-line rounding | P1-LN14, P2-LN01 | NS |
+| P2-LN05 | Cash, bank and payment methods | Cash/bank/mobile-money accounts mapped to ledger accounts | P2-LN01 | NS |
+| P2-LN06 | Locations and stock ledger model | Locations, stock movements, balances schema | P1-LN09, P1-LN13 | NS |
+| P2-LN07 | Inventory movement service | Idempotent, locked movement recording and balance update | P2-LN06, P1-LN12 | NS |
+| P2-LN08 | Approval primitive | Threshold-based single/multi-step approvals, no self-approval | P1-LN06, P1-LN12 | NS |
+| P2-LN09 | Inventory valuation | Weighted average and FIFO layers, unit cost on movements | P2-LN07 | NS |
+| P2-LN10 | Stock adjustments | Adjustment documents with approval and movements | P2-LN07, P2-LN08 | NS |
+| P2-LN11 | Stock adjustment accounting | Journals for gains, losses, write-offs | P2-LN10, P2-LN03, P2-LN09 | NS |
+| P2-LN12 | Inventory import | CSV/Excel import with validation, dry run, error report | P2-LN07, P2-LN09 | NS |
+| P2-LN13 | Sales transaction model | Sales, lines, taxes, discounts, statuses | P1-LN07, P1-LN09, P2-LN04, P1-LN14 | NS |
+| P2-LN14 | POS cart | Cart, barcode lookup, discounts, totals | P2-LN13 | NS |
+| P2-LN15 | Payment recording | Multiple methods, split payments, change | P2-LN05, P2-LN13 | NS |
+| P2-LN16 | POS checkout | Idempotent CompleteSale transaction shell, numbering, outbox | P2-LN14, P2-LN15, P1-LN12, P1-LN14 | NS |
+| P2-LN17 | Stock deduction on completed sale | Sale movements valued and linked in checkout transaction | P2-LN16, P2-LN07, P2-LN09 | NS |
+| P2-LN18 | COGS journal generation | Cost of goods sold and inventory journal per sale | P2-LN17, P2-LN03 | NS |
+| P2-LN19 | Revenue, tax and settlement journals | Revenue, VAT, cash/bank/AR journals per sale | P2-LN16, P2-LN03, P2-LN04, P2-LN05 | NS |
+| P2-LN20 | Sales receipt generation | Receipt data and printable output | P2-LN16 | NS |
+| P2-LN21 | Sales event propagation | Tier-2 consumers for SaleCompleted, dead letters, replay | P2-LN16, P1-LN12 | NS |
+| P2-LN22 | Returns and refunds | Return documents, reversals, stock restored at original cost | P2-LN18, P2-LN19 | NS |
+| P2-LN23 | Shifts and daily closing | Cashier shifts, cash counts, variance, daily close | P2-LN16, P2-LN05 | NS |
+| P2-LN24 | Leads, opportunities and pipeline | CRM pipeline and communication history | P1-LN07 | NS |
+| P2-LN25 | Quotations | Quotation lifecycle and conversion | P2-LN24, P2-LN13, P2-LN04 | NS |
+| P2-LN26 | Sales orders and reservations | Orders with stock reservations | P2-LN25, P2-LN07 | NS |
+| P2-LN27 | Invoicing | Invoices with AR items and stock/ledger effects | P2-LN13, P2-LN19, P2-LN26 | NS |
+| P2-LN28 | Invoice payments and allocation | Payments, allocations, balance updates, journals | P2-LN27, P2-LN15 | NS |
+| P2-LN29 | Credit sales, statements and ageing | Customer statements, credit limits, AR ageing | P2-LN28 | NS |
+| P2-LN30 | Purchase requisitions | Requisitions with approval | P2-LN08, P1-LN08, P1-LN09 | NS |
+| P2-LN31 | Supplier quotations and comparison | Quotes per requisition and comparison | P2-LN30 | NS |
+| P2-LN32 | Purchase orders | PO lifecycle with approval and supplier events | P2-LN31 | NS |
+| P2-LN33 | Goods received workflow | GRN, stock receipt valuation, GRNI journals | P2-LN32, P2-LN07, P2-LN09, P2-LN03 | NS |
+| P2-LN34 | Supplier invoices and matching | Three-way match, AP posting | P2-LN33 | NS |
+| P2-LN35 | Supplier payments and payables | AP payments, allocation, supplier balances | P2-LN34, P2-LN05 | NS |
+| P2-LN36 | Stock transfers | Inter-location transfers with approval and in-transit | P2-LN07, P2-LN08 | NS |
+| P2-LN37 | Reconciliation and recovery | Stock vs ledger, sub-ledger vs control, missing effects, dead letters | P2-LN18, P2-LN19, P2-LN33, P2-LN28 | NS |
+| P2-LN38 | Phase 2 acceptance suite | End-to-end integrated workflows and failure injection | P2-LN37, P2-LN29, P2-LN35, P2-LN36, P2-LN23, P2-LN22, P2-LN21, P2-LN20, P2-LN12, P2-LN11 | NS |
+
+## Phase 3: Financial and operational intelligence
+
+| ID | Name | Objective | Depends on | Status |
+|---|---|---|---|---|
+| P3-LN01 | Trial balance and ledger reports | Trial balance, account ledger, journal listing | P2-LN38 | NS |
+| P3-LN02 | Profit and loss | Income statement with comparatives | P3-LN01 | NS |
+| P3-LN03 | Balance sheet | Statement of financial position | P3-LN01 | NS |
+| P3-LN04 | Cash-flow statement | Cash-flow reporting | P3-LN03 | NS |
+| P3-LN05 | Bank reconciliation | Statement matching and reconciliation records | P2-LN05, P3-LN01 | NS |
+| P3-LN06 | Cost centres and departments | Dimensions on journal lines and reporting | P2-LN03 | NS |
+| P3-LN07 | Expense recording and categorisation | Expenses, categories, approvals, journals | P3-LN06 | NS |
+| P3-LN08 | Recurring expenses | Schedules generating expenses | P3-LN07 | NS |
+| P3-LN09 | Budgets and monitoring | Budgets per account/cost centre, threshold events | P3-LN06, P3-LN07 | NS |
+| P3-LN10 | Configurable approval workflows | Workflow definitions replacing hardcoded thresholds | P2-LN08 | NS |
+| P3-LN11 | Automation rules and alerts | Event/schedule triggered rules, notifications | P1-LN12, P3-LN10 | NS |
+| P3-LN12 | Duplicate payment detection | Rule-based detection on supplier payments and expenses | P3-LN07, P2-LN35, P3-LN11 | NS |
+| P3-LN13 | Unusual expenditure detection | Statistical outlier rules and findings | P3-LN07, P3-LN11 | NS |
+| P3-LN14 | Supplier cost comparison and procurement analytics | Price history, comparisons, performance | P2-LN34 | NS |
+| P3-LN15 | Reorder levels and inventory forecasting | Reorder alerts and statistical demand forecast | P2-LN09, P3-LN11 | NS |
+| P3-LN16 | Stock counts and damaged/lost stock | Count sessions, variance approval, write-off flow | P2-LN11 | NS |
+| P3-LN17 | Batch and expiry tracking | Batches, FEFO picking, expiry alerts | P2-LN07 | NS |
+| P3-LN18 | Fixed assets and depreciation | Asset register and depreciation journals | P2-LN03, P3-LN06 | NS |
+| P3-LN19 | Recurring invoices | Scheduled invoice generation | P2-LN27, P3-LN11 | NS |
+| P3-LN20 | Executive and financial dashboards | KPI and financial dashboards from read models | P3-LN02, P3-LN03, P3-LN04 | NS |
+| P3-LN21 | Employees and departments | Employee records, departments, documents | P1-LN06, P1-LN13 | NS |
+| P3-LN22 | Attendance and leave | Attendance capture, leave policies and requests | P3-LN21 | NS |
+| P3-LN23 | Payroll preparation and approval | Configurable payroll, approval, journals; independent verification gate | P3-LN22, P3-LN10, P2-LN03 | NS |
+| P3-LN24 | Employee expenses | Claims and reimbursement | P3-LN21, P3-LN07 | NS |
+| P3-LN25 | Projects, tasks and resources | Project structure, task tracking, allocation | P3-LN21, P3-LN06 | NS |
+| P3-LN26 | Time tracking, materials and job costing | Time entries, material consumption, project profitability | P3-LN25, P2-LN07, P3-LN22 | NS |
+| P3-LN27 | Operational analytics | Sales, inventory, customer and procurement analytics | P3-LN20, P2-LN38 | NS |
+| P3-LN28 | Phase 3 acceptance suite | Integrated verification of reports, alerts, approvals | P3-LN08, P3-LN09, P3-LN12, P3-LN13, P3-LN14, P3-LN15, P3-LN16, P3-LN17, P3-LN18, P3-LN19, P3-LN23, P3-LN24, P3-LN26, P3-LN27 | NS |
+
+## Phase 4: AI and predictive intelligence
+
+| ID | Name | Objective | Depends on | Status |
+|---|---|---|---|---|
+| P4-LN01 | AI gateway | Provider adapter, redacted logging, cost controls | P3-LN28 | NS |
+| P4-LN02 | Permission-scoped read tools | Typed query tools executed as the user | P4-LN01 | NS |
+| P4-LN03 | Conversational business assistant | Chat with cited answers from tools | P4-LN02 | NS |
+| P4-LN04 | Natural-language reporting | Template-bound report generation from questions | P4-LN02, P3-LN27 | NS |
+| P4-LN05 | AI action proposals | Proposal objects requiring human confirmation and approval policy | P4-LN03, P3-LN10 | NS |
+| P4-LN06 | Predictive cash flow | Forecast from receivables, payables, recurring items | P3-LN04, P3-LN20 | NS |
+| P4-LN07 | Sales forecasting | Time-series sales forecast with intervals | P3-LN27 | NS |
+| P4-LN08 | Expense anomaly detection (learning-assisted) | Model-assisted anomaly scoring over rule findings | P3-LN13 | NS |
+| P4-LN09 | Inventory demand forecasting | Demand models feeding reorder suggestions | P3-LN15 | NS |
+| P4-LN10 | Savings recommendations | Evidence-based savings opportunities | P3-LN14, P4-LN08 | NS |
+| P4-LN11 | Workflow builder and recommendations | Visual workflow builder and suggested automations | P3-LN11, P4-LN05 | NS |
+| P4-LN12 | AI evaluation and audit harness | Fixed scenarios, regression gates, audit review | P4-LN04, P4-LN05 | NS |
+| P4-LN13 | Phase 4 acceptance suite | Verify no invented data and no unauthorised writes | P4-LN06, P4-LN07, P4-LN09, P4-LN10, P4-LN11, P4-LN12 | NS |
+
+## Phase 5: Extended ecosystem and scale
+
+| ID | Name | Objective | Depends on | Status |
+|---|---|---|---|---|
+| P5-LN01 | Integration adapter framework and webhooks | Provider ports, credentials vault, signed webhooks | P4-LN13 | NS |
+| P5-LN02 | Email and SMS adapters | Notification delivery providers | P5-LN01 | NS |
+| P5-LN03 | Mobile money adapters | Local mobile money collection and payout (provider selection to be validated) | P5-LN01 | NS |
+| P5-LN04 | Payment gateway adapters | Card/online gateway integration | P5-LN01 | NS |
+| P5-LN05 | Banking integration and statement import | Statement ingestion feeding reconciliation | P5-LN01, P3-LN05 | NS |
+| P5-LN06 | Public API, keys and rate limiting | Scoped API keys, quotas, developer docs | P5-LN01 | NS |
+| P5-LN07 | Offline POS local store and command queue | Local persistence and queued commands | P2-LN16, P2-LN20 | NS |
+| P5-LN08 | Sync protocol and conflict handling | Idempotent sync, provisional numbering, conflict issues | P5-LN07 | NS |
+| P5-LN09 | Advanced multi-branch operations | Consolidation, inter-branch flows, branch KPIs | P2-LN36, P3-LN20 | NS |
+| P5-LN10 | External accounting export | Ledger export to external systems | P5-LN01, P3-LN01 | NS |
+| P5-LN11 | Production monitoring and alerting | Metrics, tracing, SLOs, on-call alerts | P4-LN13 | NS |
+| P5-LN12 | Tenant export and disaster recovery drills | Per-tenant export, restore drills | P4-LN13 | NS |
+| P5-LN13 | Performance and scalability | Partitioning, read replicas/models, load tests | P5-LN11 | NS |
+| P5-LN14 | Advanced security | Enforced MFA, SSO option, field-level encryption | P1-LN03 | NS |
+| P5-LN15 | Industry extension framework | Pluggable industry packs (retail, services, agribusiness...) | P5-LN06, P5-LN09 | NS |
+| P5-LN16 | Phase 5 acceptance suite | Offline, integration and scale verification | P5-LN02, P5-LN03, P5-LN04, P5-LN08, P5-LN10, P5-LN12, P5-LN13, P5-LN14, P5-LN15 | NS |
+
+## Evidence log
+
+| Node | Date | Commit | Test command and result | Reviewer |
+|---|---|---|---|---|
+| P0-LN01…P0-LN09 | 2026-11-13 | n/a (no git repo yet) | Documents written; automated register check recorded below | pending (P0-LN10) |

@@ -1,0 +1,53 @@
+# Deployment Guide
+
+Status: Phase 0 plan. Concrete provider choices are an open decision for the owner (see ADR-0002).
+
+## 1. Topology
+
+```
+Client (PWA) ─▶ CDN/static host ─▶ API service (Node, N instances)
+                                   Worker service (outbox relay, jobs)
+                                   ─▶ PostgreSQL (primary + PITR backups)
+                                   ─▶ Object storage (documents, imports)
+```
+- `web` can be hosted as static assets (any static host / CDN).
+- `api` and `worker` are the same container image with different start commands (`api`, `worker`). They require a long-running container platform or VPS; static/serverless-only hosting does not fit background jobs.
+- PostgreSQL may be a managed service (a managed Postgres such as Supabase is acceptable provided RLS, extensions, PITR and a non-BYPASSRLS application role are available).
+
+## 2. Environments and promotion
+`local` → `ci` → `staging` → `production`. Same image promoted unchanged; configuration via environment variables. Database migrations run as a separate release step with the `migrator` role before new application instances start. Migrations are backward compatible with the previous app version (expand/contract) so rollbacks are safe.
+
+## 3. Configuration (names only)
+`DATABASE_URL`, `DATABASE_MIGRATOR_URL`, `SESSION_SECRET`, `ENCRYPTION_KEY`, `APP_BASE_URL`, `CORS_ORIGINS`, `OBJECT_STORAGE_*`, `SMTP_*`/`EMAIL_PROVIDER_*`, `SMS_PROVIDER_*`, `LOG_LEVEL`, `SENTRY_DSN` (optional). Secrets come from the platform secret store.
+
+## 4. Release process
+1. Merge to `main` after required CI checks.
+2. Build image, tag with commit SHA, push.
+3. Deploy to staging, run migrations, smoke tests + E2E.
+4. Manual approval → production: migrate, rolling deploy API, then worker.
+5. Post-deploy checks: health, outbox backlog, error rate. Roll back image if thresholds breached.
+
+## 5. Backups and disaster recovery
+| Item | Target (to confirm) |
+|---|---|
+| Backups | daily full + continuous WAL (PITR), encrypted, stored in a different region/account |
+| RPO | ≤ 15 minutes |
+| RTO | ≤ 4 hours |
+| Restore drill | quarterly, documented with timings |
+| Tenant export | per-organisation export tool (P5-LN12) |
+
+## 6. Observability
+Structured logs, request metrics (latency, errors), job queue depth, outbox lag, dead-letter count, reconciliation issue count, DB health (connections, locks, replication). Alerts to the on-call channel. Production monitoring is built out in P5-LN11; Phase 1 ships health endpoints and structured logging.
+
+## 7. Operational runbooks (to write as features land)
+Restore from backup; replay dead-letter events; close/reopen a financial period; rotate secrets; onboard/offboard a tenant; investigate a reconciliation issue.
+
+## 8. Local development
+```
+pnpm install
+cp .env.example .env
+pnpm db:up                       # PostgreSQL 16 via docker compose
+pnpm dev                         # api on :3000, web on :5173
+TEST_DATABASE_URL=postgres://sme:sme@localhost:5432/sme_dev pnpm test
+```
+`pnpm db:migrate` and `pnpm db:seed` arrive with P1-LN11.

@@ -1,0 +1,12 @@
+{
+  "name": "@sme/finance",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/public.js",
+  "types": "dist/public.d.ts",
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b"
+  }
+}
