@@ -9,6 +9,8 @@ A node moves to **Completed** only with recorded evidence (commit, test command 
 
 **Numbering note:** the master prompt's Phase 1 and Phase 2 IDs are illustrative. Phase 2 is renumbered because the ledger, period, approval and inventory kernels must exist before COGS and payment journals can be built. Mapping of the prompt's examples: P2-LN01→P2-LN13, LN02→LN14, LN03→LN16, LN04→LN15, LN05→LN07, LN06→LN17, LN07→LN18, LN08→LN19, LN09→LN20, LN10→LN21, LN11→LN33, LN12→LN34.
 
+**Progress reports:** every node reaching Tested gets a readable report in `docs/progress/` (index in `docs/progress/README.md`).
+
 Registry table format is machine-checked (IDs unique, dependencies exist, no cycles).
 
 ## Summary
