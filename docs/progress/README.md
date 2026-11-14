@@ -7,7 +7,7 @@ One report per leaf node, written when the node reaches **Tested**. Each says wh
 | P1-LN00 | Repository scaffold | Tested (awaiting review) | [P1-LN00](P1-LN00-scaffold.md) | 90be7d7 |
 | P1-LN11 | Platform kernel | Tested (awaiting review) | [P1-LN11](P1-LN11-platform-kernel.md) | 8bb68dd |
 | P1-LN12 | Outbox, idempotency, event primitives | Tested (awaiting review) | [P1-LN12](P1-LN12-outbox-idempotency.md) | d13e1db |
-| P1-LN01 | Organisation data model | Tested (awaiting review) | [P1-LN01](P1-LN01-organisation-data-model.md) | see below |
+| P1-LN01 | Organisation data model | Tested (awaiting review) | [P1-LN01](P1-LN01-organisation-data-model.md) 7070d44 |
 
 **Phase 1 so far: 4 of 17 nodes tested. Next: P1-LN03 (authentication).**
 

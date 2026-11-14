@@ -18,7 +18,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | Phase | Nodes | Status |
 |---|---|---|
 | 0 | 10 | 9 Implemented (documents), 1 Not started (review) |
-| 1 | 17 | 3 Tested (P1-LN00, P1-LN11, P1-LN12; awaiting review), 14 Not started |
+| 1 | 17 | 4 Tested (P1-LN00, P1-LN11, P1-LN12, P1-LN01; awaiting review), 13 Not started |
 | 2 | 38 | Not started |
 | 3 | 28 | Not started |
 | 4 | 13 | Not started |
@@ -46,7 +46,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | P1-LN00 | Repository scaffold and tooling | Monorepo, TypeScript, lint, boundary checks, CI, local Postgres | P0-LN10 | TE |
 | P1-LN11 | Platform kernel | Config, logging, error envelope, validation, Money/ids/clock, migrations runner | P1-LN00 | TE |
 | P1-LN12 | Outbox, idempotency and event primitives | Transactional outbox, relay, idempotency keys, processed events | P1-LN11 | TE |
-| P1-LN01 | Organisation data model | Organisations with currency, timezone, fiscal settings | P1-LN11 | NS |
+| P1-LN01 | Organisation data model | Organisations with currency, timezone, fiscal settings | P1-LN11 | TE |
 | P1-LN03 | Authentication foundation | Users, Argon2id, server sessions, login throttling, CSRF | P1-LN11 | NS |
 | P1-LN04 | Tenant isolation | Tenant context, RLS policies, CI policy check | P1-LN01, P1-LN03 | NS |
 | P1-LN10 | Audit event recording | Append-only audit events from the application layer | P1-LN04 | NS |
@@ -184,6 +184,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | P1-LN00 | 2026-11-13 | 90be7d7 | Clean clone: `pnpm install --frozen-lockfile`, `format:check`, `lint`, `build`, `typecheck` green; `CI=true TEST_DATABASE_URL=… pnpm test` → 6 files, 21 tests passed (env schema 6, health controller 3, contracts 3, boundary lint 4, boot failure 1, API integration 4); CI guard verified to fail when `TEST_DATABASE_URL` unset; live server: `/health` 200, `/ready` 200 with DB and 503 without; `pnpm audit --prod` no known vulnerabilities | pending review |
 | P1-LN11 | 2026-11-14 | 8bb68dd | Clean clone: `pnpm install --frozen-lockfile`, `format:check`, `lint` (0 findings), `build`, `typecheck` green; `CI=true TEST_DATABASE_URL=… pnpm test` → 15 files, 141 tests passed (was 21); CI guard verified: both integration files fail when `TEST_DATABASE_URL` is unset; `pnpm audit --prod` no known vulnerabilities; migrate CLI exercised end to end (source and compiled, missing URL, tamper detection, unknown role / unreachable host / malformed URL print no password) | pending review |
 | P1-LN12 | 2026-11-14 | d13e1db | Clean clone: `pnpm install --frozen-lockfile`, `format:check`, `lint`, `build`, `typecheck` green; `CI=true TEST_DATABASE_URL=… pnpm test` → 19 files, 211 tests passed (was 141); CI guard verified: outbox and idempotency integration files fail when `TEST_DATABASE_URL` is unset; `pnpm audit --prod` no known vulnerabilities; compiled worker (`node dist/worker.js`) run against a migrated database: event written by a separate process was delivered and SIGTERM exited 0 | pending review |
+| P1-LN01 | 2026-11-14 | 7070d44 | Clean clone: `pnpm install --frozen-lockfile`, `format:check`, `lint`, `build`, `typecheck` green; `CI=true TEST_DATABASE_URL=… pnpm test` → 23 files, 245 tests passed (was 211); CI guard verified (foundation integration file fails when `TEST_DATABASE_URL` is unset); `pnpm audit --prod` no known vulnerabilities | pending review |
 
 ### P1-LN00 acceptance criteria → evidence
 | Criterion | Evidence |
@@ -230,3 +231,8 @@ Known limitations: the web app does not yet consume `ErrorEnvelope` (arrives wit
 Deviations (recorded in ADR-0002 and ADR-0004): the relay is a plain polling loop, not pg-boss; tables carry `organization_id` but RLS is added in P1-LN04 (carry-overs listed on that card: relay role, tenant-aware idempotency scope).
 
 Known limitations: nothing raises `reconciliation_issues` for dead letters yet (P2-LN37); delivered-event retention and expired-key purge are not scheduled; no dead-letter UI or `platform.ops` permission yet (functions only); the idempotency scope is the shared public scope until authentication exists; handlers run in-process in the worker, and webhook adapters are not built; GitHub Actions workflow and `docker-compose.yml` remain unexercised.
+
+### P1-LN01 acceptance criteria → evidence
+Criterion-by-criterion table: `docs/progress/P1-LN01-organisation-data-model.md`. In short: organisation created with MWK and `Africa/Blantyre`; invalid, unknown and inactive currencies rejected; stale `version` rejected and concurrent updates yield one winner; a new country and currency are added with data only; the grep guard `tools/tests/no-country-hardcoding.test.ts` finds no Malawi-specific literal in application code.
+
+Deviation: `GET/PATCH /organization` moved to P1-LN04 (needs tenant context; recorded on both cards). Known limitations: no RLS on `organizations` yet; fiscal-year start is freely changeable until accounting periods exist (Phase 2).
