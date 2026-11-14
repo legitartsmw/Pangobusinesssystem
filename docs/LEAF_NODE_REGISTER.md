@@ -16,7 +16,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | Phase | Nodes | Status |
 |---|---|---|
 | 0 | 10 | 9 Implemented (documents), 1 Not started (review) |
-| 1 | 17 | 1 Tested (P1-LN00, awaiting review), 16 Not started |
+| 1 | 17 | 2 Tested (P1-LN00, P1-LN11; awaiting review), 15 Not started |
 | 2 | 38 | Not started |
 | 3 | 28 | Not started |
 | 4 | 13 | Not started |
@@ -42,7 +42,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | ID | Name | Objective | Depends on | Status |
 |---|---|---|---|---|
 | P1-LN00 | Repository scaffold and tooling | Monorepo, TypeScript, lint, boundary checks, CI, local Postgres | P0-LN10 | TE |
-| P1-LN11 | Platform kernel | Config, logging, error envelope, validation, Money/ids/clock, migrations runner | P1-LN00 | NS |
+| P1-LN11 | Platform kernel | Config, logging, error envelope, validation, Money/ids/clock, migrations runner | P1-LN00 | TE |
 | P1-LN12 | Outbox, idempotency and event primitives | Transactional outbox, relay, idempotency keys, processed events | P1-LN11 | NS |
 | P1-LN01 | Organisation data model | Organisations with currency, timezone, fiscal settings | P1-LN11 | NS |
 | P1-LN03 | Authentication foundation | Users, Argon2id, server sessions, login throttling, CSRF | P1-LN11 | NS |
@@ -180,6 +180,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 |---|---|---|---|---|
 | P0-LN01…P0-LN09 | 2026-11-13 | n/a (no git repo yet) | Documents written; automated register check recorded below | pending (P0-LN10) |
 | P1-LN00 | 2026-11-13 | 90be7d7 | Clean clone: `pnpm install --frozen-lockfile`, `format:check`, `lint`, `build`, `typecheck` green; `CI=true TEST_DATABASE_URL=… pnpm test` → 6 files, 21 tests passed (env schema 6, health controller 3, contracts 3, boundary lint 4, boot failure 1, API integration 4); CI guard verified to fail when `TEST_DATABASE_URL` unset; live server: `/health` 200, `/ready` 200 with DB and 503 without; `pnpm audit --prod` no known vulnerabilities | pending review |
+| P1-LN11 | 2026-11-14 | 8bb68dd | Clean clone: `pnpm install --frozen-lockfile`, `format:check`, `lint` (0 findings), `build`, `typecheck` green; `CI=true TEST_DATABASE_URL=… pnpm test` → 15 files, 141 tests passed (was 21); CI guard verified: both integration files fail when `TEST_DATABASE_URL` is unset; `pnpm audit --prod` no known vulnerabilities; migrate CLI exercised end to end (source and compiled, missing URL, tamper detection, unknown role / unreachable host / malformed URL print no password) | pending review |
 
 ### P1-LN00 acceptance criteria → evidence
 | Criterion | Evidence |
@@ -191,3 +192,20 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | `/ready` fails when DB is down | `health.integration.test.ts`, live server check |
 
 Known limitations: CI workflow and `docker-compose.yml` unexercised; no Playwright/E2E yet (P1-LN15); web has no unit tests (placeholder page only).
+
+### P1-LN11 acceptance criteria → evidence
+| Criterion | Evidence |
+|---|---|
+| All errors return the envelope with `requestId` | `apps/api/src/http/http-envelope.test.ts` (domain errors, unknown route, invalid JSON, unsupported media type, oversized body, validation, unhandled 500); `packages/kernel/src/errors.test.ts` iterates every error code through the envelope schema |
+| No stack traces or secrets in responses | Same suite: 500 body contains no message, stack, host or password; log line carries the request id with the secret scrubbed |
+| Money rejects floats, NaN, overflow | `money.test.ts`: numbers, `1.5`, `NaN`, `Infinity`, malformed strings and out-of-BIGINT-range amounts all throw; excess decimal places are an error, never silent rounding |
+| Allocation always sums to the total | `money.test.ts` property test: 2,000 seeded random cases (positive and negative totals, zero weights) sum exactly and stay within one minor unit of the exact share |
+| Rounding modes | `money.test.ts` table: half_up, half_even, down, up for positive, negative and negative-divisor cases |
+| Id ordering | `ids.test.ts`: 20,000 ids at one instant strictly increasing and unique; monotonic when the clock steps backwards; version and variant bits |
+| Log redaction | `logger.test.ts`: keys at any depth and case, URL credentials, circular refs, bigint, depth limit, errors, input not mutated |
+| Migrations apply to an empty DB and re-run safely | `migrator.integration.test.ts`: baseline applied, second run applies nothing, 4 concurrent runners apply each migration once, failed migration rolls back and the run resumes after the fix, edited / deleted / out-of-order migrations rejected |
+| App role cannot BYPASSRLS | `migrator.integration.test.ts` checks `app_user` flags in `pg_roles` (no superuser, bypassrls, login, createdb, createrole, replication), no CREATE on `public`, no access to `schema_migrations`, DML-only default privileges |
+
+Deviations from the original card (recorded in the card and ADR-0002): the migration runner lives in `apps/api` rather than `packages/kernel`; there is no `migrator` role object (it is the privileged login that runs `pnpm db:migrate`); `app_user` is NOLOGIN and operators grant it to the application's login.
+
+Known limitations: the web app does not yet consume `ErrorEnvelope` (arrives with the API client in P1-LN15); the logger writes to stdout/stderr only; `DATABASE_URL` login-role provisioning is documented but not automated; the local test cluster uses trust authentication, so password checks are not exercised; the GitHub Actions workflow and `docker-compose.yml` remain unexercised (no remote repository, no Docker here).
