@@ -16,7 +16,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | Phase | Nodes | Status |
 |---|---|---|
 | 0 | 10 | 9 Implemented (documents), 1 Not started (review) |
-| 1 | 17 | 2 Tested (P1-LN00, P1-LN11; awaiting review), 15 Not started |
+| 1 | 17 | 3 Tested (P1-LN00, P1-LN11, P1-LN12; awaiting review), 14 Not started |
 | 2 | 38 | Not started |
 | 3 | 28 | Not started |
 | 4 | 13 | Not started |
@@ -43,7 +43,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 |---|---|---|---|---|
 | P1-LN00 | Repository scaffold and tooling | Monorepo, TypeScript, lint, boundary checks, CI, local Postgres | P0-LN10 | TE |
 | P1-LN11 | Platform kernel | Config, logging, error envelope, validation, Money/ids/clock, migrations runner | P1-LN00 | TE |
-| P1-LN12 | Outbox, idempotency and event primitives | Transactional outbox, relay, idempotency keys, processed events | P1-LN11 | NS |
+| P1-LN12 | Outbox, idempotency and event primitives | Transactional outbox, relay, idempotency keys, processed events | P1-LN11 | TE |
 | P1-LN01 | Organisation data model | Organisations with currency, timezone, fiscal settings | P1-LN11 | NS |
 | P1-LN03 | Authentication foundation | Users, Argon2id, server sessions, login throttling, CSRF | P1-LN11 | NS |
 | P1-LN04 | Tenant isolation | Tenant context, RLS policies, CI policy check | P1-LN01, P1-LN03 | NS |
@@ -181,6 +181,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | P0-LN01…P0-LN09 | 2026-11-13 | n/a (no git repo yet) | Documents written; automated register check recorded below | pending (P0-LN10) |
 | P1-LN00 | 2026-11-13 | 90be7d7 | Clean clone: `pnpm install --frozen-lockfile`, `format:check`, `lint`, `build`, `typecheck` green; `CI=true TEST_DATABASE_URL=… pnpm test` → 6 files, 21 tests passed (env schema 6, health controller 3, contracts 3, boundary lint 4, boot failure 1, API integration 4); CI guard verified to fail when `TEST_DATABASE_URL` unset; live server: `/health` 200, `/ready` 200 with DB and 503 without; `pnpm audit --prod` no known vulnerabilities | pending review |
 | P1-LN11 | 2026-11-14 | 8bb68dd | Clean clone: `pnpm install --frozen-lockfile`, `format:check`, `lint` (0 findings), `build`, `typecheck` green; `CI=true TEST_DATABASE_URL=… pnpm test` → 15 files, 141 tests passed (was 21); CI guard verified: both integration files fail when `TEST_DATABASE_URL` is unset; `pnpm audit --prod` no known vulnerabilities; migrate CLI exercised end to end (source and compiled, missing URL, tamper detection, unknown role / unreachable host / malformed URL print no password) | pending review |
+| P1-LN12 | 2026-11-14 | d13e1db | Clean clone: `pnpm install --frozen-lockfile`, `format:check`, `lint`, `build`, `typecheck` green; `CI=true TEST_DATABASE_URL=… pnpm test` → 19 files, 211 tests passed (was 141); CI guard verified: outbox and idempotency integration files fail when `TEST_DATABASE_URL` is unset; `pnpm audit --prod` no known vulnerabilities; compiled worker (`node dist/worker.js`) run against a migrated database: event written by a separate process was delivered and SIGTERM exited 0 | pending review |
 
 ### P1-LN00 acceptance criteria → evidence
 | Criterion | Evidence |
@@ -209,3 +210,21 @@ Known limitations: CI workflow and `docker-compose.yml` unexercised; no Playwrig
 Deviations from the original card (recorded in the card and ADR-0002): the migration runner lives in `apps/api` rather than `packages/kernel`; there is no `migrator` role object (it is the privileged login that runs `pnpm db:migrate`); `app_user` is NOLOGIN and operators grant it to the application's login.
 
 Known limitations: the web app does not yet consume `ErrorEnvelope` (arrives with the API client in P1-LN15); the logger writes to stdout/stderr only; `DATABASE_URL` login-role provisioning is documented but not automated; the local test cluster uses trust authentication, so password checks are not exercised; the GitHub Actions workflow and `docker-compose.yml` remain unexercised (no remote repository, no Docker here).
+
+### P1-LN12 acceptance criteria → evidence
+| Criterion | Evidence |
+|---|---|
+| Event written in a transaction that rolls back is not delivered | `outbox.integration.test.ts`: rollback leaves no event and no sequence gap; `idempotency.integration.test.ts`: handler failure leaves no order, event or key |
+| Two relays never deliver the same row | `outbox.integration.test.ts` 1,000-event test: two relays, 1,000 handler calls, 1,000 effects, 1,000 `processed_events` rows |
+| Consumer handling the same event twice applies its effect once | Failing consumer forces two redeliveries; the succeeding consumer ran once (`goodCalls = 1`); replay after dead letter does not repeat it |
+| Same idempotency key returns stored response | `idempotency.integration.test.ts`: replay returns identical body and status with `Idempotent-Replayed: true`; 10 concurrent requests execute once |
+| Different body with same key rejected | Same file: 409 `idempotency_key_reuse`, handler not run again; equal JSON with re-ordered keys counts as the same request |
+| Poison event reaches dead letter after N attempts and can be replayed | `outbox.integration.test.ts`: parked at `maxAttempts`, stored error has the connection-string password scrubbed, `requeueDeadLetters` redelivers it |
+| 1,000 events drain in order per aggregate with two workers | Same 1,000-event test: 20 aggregates, each observed sequences exactly 1..50 in order |
+| Crash safety | Connection killed mid-handler (`pg_terminate_backend`): nothing applied, event redelivered and applied once |
+| Unit: backoff, canonical hashing, envelope schema, payload guards | `packages/kernel/src/outbox.test.ts`, `contracts` envelope parsing in the integration suite |
+| Event table immutability | Trigger tests: content updates and deleting undelivered events fail; delivered events cannot reopen and may be deleted |
+
+Deviations (recorded in ADR-0002 and ADR-0004): the relay is a plain polling loop, not pg-boss; tables carry `organization_id` but RLS is added in P1-LN04 (carry-overs listed on that card: relay role, tenant-aware idempotency scope).
+
+Known limitations: nothing raises `reconciliation_issues` for dead letters yet (P2-LN37); delivered-event retention and expired-key purge are not scheduled; no dead-letter UI or `platform.ops` permission yet (functions only); the idempotency scope is the shared public scope until authentication exists; handlers run in-process in the worker, and webhook adapters are not built; GitHub Actions workflow and `docker-compose.yml` remain unexercised.
