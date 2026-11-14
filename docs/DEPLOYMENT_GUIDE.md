@@ -20,6 +20,14 @@ Client (PWA) ─▶ CDN/static host ─▶ API service (Node, N instances)
 ## 3. Configuration (names only)
 `DATABASE_URL`, `DATABASE_MIGRATOR_URL`, `SESSION_SECRET`, `ENCRYPTION_KEY`, `APP_BASE_URL`, `CORS_ORIGINS`, `OBJECT_STORAGE_*`, `SMTP_*`/`EMAIL_PROVIDER_*`, `SMS_PROVIDER_*`, `LOG_LEVEL`, `SENTRY_DSN` (optional). Secrets come from the platform secret store.
 
+## 3a. Database roles per environment
+Run once per environment, as an administrator, after the first `pnpm db:migrate` has created `app_user`:
+```sql
+CREATE ROLE sme_app LOGIN PASSWORD '<from the secret store>';
+GRANT app_user TO sme_app;
+```
+`DATABASE_URL` uses `sme_app`; `DATABASE_MIGRATOR_URL` uses a separate privileged login that owns the schema. The application login must never be a superuser or have BYPASSRLS (ADR-0003).
+
 ## 4. Release process
 1. Merge to `main` after required CI checks.
 2. Build image, tag with commit SHA, push.
@@ -50,4 +58,4 @@ pnpm db:up                       # PostgreSQL 16 via docker compose
 pnpm dev                         # api on :3000, web on :5173
 TEST_DATABASE_URL=postgres://sme:sme@localhost:5432/sme_dev pnpm test
 ```
-`pnpm db:migrate` and `pnpm db:seed` arrive with P1-LN11.
+`pnpm db:migrate` applies `db/migrations` using `DATABASE_MIGRATOR_URL` (set in `.env`). Seed data arrives with P1-LN01.

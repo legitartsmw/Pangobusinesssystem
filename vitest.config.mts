@@ -4,6 +4,9 @@ import { fileURLToPath } from 'node:url';
 const src = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
 export default defineConfig({
+  // Test files are excluded from the package tsconfigs, so enable the Nest-style (legacy)
+  // decorators explicitly for the whole run.
+  oxc: { decorator: { legacy: true } },
   resolve: {
     // Tests run against package sources so no prior build is needed.
     alias: {

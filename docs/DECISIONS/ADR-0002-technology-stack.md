@@ -27,6 +27,11 @@ The repository is empty, so there is no existing stack to preserve. Requirements
 - **Explicit `@Inject(TOKEN)`** is used for Nest dependency injection, so the code does not depend on `emitDecoratorMetadata`; this lets `tsx` (dev) and esbuild-based Vitest run the same code as the `tsc` build.
 - **Integration tests use `TEST_DATABASE_URL`** (docker-compose locally, a PostgreSQL service container in CI) instead of Testcontainers, which needs a Docker daemon not available in every environment. CI fails if the variable is unset, so tests cannot be silently skipped. Testcontainers can be adopted later by ADR if per-test isolated databases are needed.
 
+### P1-LN11 notes (2026-11-14)
+- **Migration runner** is in `apps/api/src/database/migrator.ts`: consecutive `NNNN_name.sql` files, one transaction per migration, SHA-256 checksums, session advisory lock, refuses edited/deleted/out-of-order migrations. Run with `pnpm db:migrate` using `DATABASE_MIGRATOR_URL`.
+- **Tests need legacy decorators enabled globally.** Vitest 5 (Vite 8, Oxc) does not apply `experimentalDecorators` to test files because the package tsconfigs exclude them; `vitest.config.mts` sets `oxc.decorator.legacy`.
+- **Request ids** use Fastify's `genReqId` (honours a safe `x-request-id` header, otherwise `req_<uuidv7>`); the id is also stored in `AsyncLocalStorage` so every log line written during a request carries it.
+
 ## Hosting note (open decision for the owner)
 PostgreSQL may be hosted on a managed provider (Supabase Postgres is a candidate since it is already used elsewhere by the owner). The NestJS API needs a long-running Node host (container platform or VPS); static serverless hosting alone is not enough because of background jobs. Auth is **not** delegated to a provider (ADR-0008) so the choice of host does not lock the product in. Recorded in `docs/DEPLOYMENT_GUIDE.md`.
 

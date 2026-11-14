@@ -20,6 +20,10 @@ PostgreSQL 16. Schema changes are SQL migrations only (`db/migrations/NNNN_name.
 | Extensions | `pgcrypto`, `pg_trgm` (search), `btree_gist` where needed |
 | Roles | `app_user` (no BYPASSRLS), `migrator`, `readonly_reporting` |
 
+### Migrations and roles (as implemented in P1-LN11)
+- Migrations are `db/migrations/NNNN_snake_case.sql`, consecutive from 0001, applied by `pnpm db:migrate` using the privileged `DATABASE_MIGRATOR_URL`. Applied files are checksummed; editing, deleting or reordering an applied migration is an error. Each migration runs in one transaction.
+- `app_user` is a NOLOGIN, non-superuser, non-BYPASSRLS role created by `0001_baseline`. Each environment creates a login role and runs `GRANT app_user TO <login>`; the application connects as that login. Default privileges give `app_user` DML (not TRUNCATE, not DDL) on tables created by later migrations; `schema_migrations` is not accessible to it.
+
 Document numbers are issued by `document_sequences` under row lock, per organisation, branch and period (gap-free for legal documents, e.g. invoices; gaps allowed for internal references).
 
 ## 2. Entity-relationship diagram (core)

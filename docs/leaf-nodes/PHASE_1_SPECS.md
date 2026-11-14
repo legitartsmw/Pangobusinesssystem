@@ -31,10 +31,10 @@ Nodes P0-LN01–P0-LN09 are the documents in this repository (architecture, ADRs
 
 ## P1-LN11 Platform kernel
 1. P1-LN11 2. Platform kernel
-3. **Objective:** `packages/kernel`: validated config, structured logger with redaction, `Money` (bigint minor units), id generator (UUIDv7), `Clock`, `Result` helpers, domain error types, central exception filter producing the standard error envelope, Zod validation pipe, request-id middleware, SQL migration runner and base migration (extensions, roles, `app_user`).
+3. **Objective:** `packages/kernel`: validated config, structured logger with redaction, `Money` (bigint minor units), id generator (UUIDv7), `Clock`, `Result` helpers, domain error types, central exception filter producing the standard error envelope, Zod validation pipe, request-id middleware, SQL migration runner and base migration (extensions, `app_user` role). *As built (2026-11-14): the runner lives in `apps/api/src/database` (not in the kernel) so the kernel stays free of database dependencies; `@sme/kernel` holds the framework-free primitives and the Nest-specific filter, pipe and request-id wiring live in `apps/api/src/http`.*
 4. **Justification:** ADR-0006 and API conventions must exist once, not be re-invented per module.
 5. **Dependencies:** P1-LN00.
-6. **DB:** migration `0001_baseline` (extensions pgcrypto, pg_trgm; roles `app_user`, `migrator`; schema version table).
+6. **DB:** migration `0001_baseline`: extensions `pgcrypto`, `pg_trgm`; role `app_user` (NOLOGIN, NOSUPERUSER, NOBYPASSRLS); default privileges for later tables; `schema_migrations` bookkeeping table created by the runner. *As built: there is no `migrator` role object. "Migrator" is whichever privileged login runs `pnpm db:migrate` (`DATABASE_MIGRATOR_URL`); operators grant `app_user` to the application's login role (see DEPLOYMENT_GUIDE).*
 7. **Backend:** kernel package, filters, pipes, logging module.
 8. **Frontend:** shared contracts package consumed by web (error type).
 9. **API:** error envelope per API_SPECIFICATION §5.

@@ -2,13 +2,14 @@
 
 An intelligent, modular, event-driven business operating platform for SMEs, starting with Malawi (MWK) and designed for other markets.
 
-**Status:** Phase 0 documents drafted; P1-LN00 (repository scaffold) implemented. API exposes `/health` and `/ready`; no business features yet.
+**Status:** Phase 0 documents drafted; P1-LN00 (scaffold) and P1-LN11 (platform kernel: Money, ids, errors, logging, migrations) implemented. API exposes `/health` and `/ready`; no business features yet.
 
 ## Quick start
 ```
 pnpm install
 cp .env.example .env
 pnpm db:up          # PostgreSQL 16 (docker compose)
+pnpm db:migrate     # apply db/migrations
 pnpm dev            # api :3000, web :5173
 pnpm lint && pnpm build && pnpm typecheck
 TEST_DATABASE_URL=postgres://sme:sme@localhost:5432/sme_dev pnpm test
@@ -39,7 +40,7 @@ TypeScript modular monolith (NestJS on Fastify) over a single PostgreSQL 16 data
 | [docs/DECISIONS/](docs/DECISIONS/) | Architecture Decision Records ADR-0001…0011 |
 
 ## Next step
-Open Phase 0 decisions are in `docs/DEVELOPMENT_ROADMAP.md` §6. Next leaf node: **P1-LN11: Platform kernel**.
+Open Phase 0 decisions are in `docs/DEVELOPMENT_ROADMAP.md` §6. Next leaf node: **P1-LN12: Outbox, idempotency and event primitives**.
 
 ## Working method
 Leaf-node development: smallest independently testable units, complete only with evidence (tests, acceptance criteria, review). See `docs/LEAF_NODE_REGISTER.md`.

@@ -8,13 +8,15 @@
     "build": "tsc -b",
     "typecheck": "tsc -b",
     "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
-    "start": "node dist/main.js"
+    "start": "node dist/main.js",
+    "db:migrate": "tsx --env-file-if-exists=../../.env src/database/migrate.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.5.0",
     "@nestjs/core": "^12.5.0",
     "@nestjs/platform-fastify": "^12.5.0",
     "@sme/contracts": "workspace:*",
+    "@sme/kernel": "workspace:*",
     "fastify": "^5.12.8",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",

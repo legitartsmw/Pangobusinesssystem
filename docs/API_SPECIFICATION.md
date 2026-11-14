@@ -63,6 +63,11 @@ Error (all errors, from the central exception filter):
 | 429 | `rate_limited` |
 | 500 | `internal_error` (no internals leaked; logged with `requestId`) |
 
+### Request ids and framework errors (as implemented in P1-LN11)
+- Every response carries `x-request-id`. A caller may supply one (8-64 characters of `A-Z a-z 0-9 . _ -`); anything else is replaced with `req_<32 hex>`. The same value appears in `error.requestId` and in every server log line for that request.
+- Transport-level client errors that have no dedicated code (unsupported media type 415, body too large 413, method not allowed 405, invalid JSON 400) are returned as **400 `malformed_request`** with a fixed message. Parser or framework messages are never echoed.
+- Unhandled exceptions return **500 `internal_error`** with a generic message; the detail (redacted) goes to the server log only.
+
 ## 6. Authentication
 
 Cookie session for the web app (CSRF-protected); `Authorization: Bearer sme_live_...` API keys for integrations (Phase 5), scoped to permissions and hashed at rest.
