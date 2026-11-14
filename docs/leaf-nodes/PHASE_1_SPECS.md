@@ -71,13 +71,14 @@ Nodes P0-LN01–P0-LN09 are the documents in this repository (architecture, ADRs
 6. **DB:** `organizations`, `currencies` (code, name, minor_unit_exponent), `countries`; seed MWK, USD, ZAR, ZMW, TZS, plus Malawi country record.
 7. **Backend:** organisation repository and domain entity (no public create endpoint yet).
 8. **Frontend:** none.
-9. **API:** `GET /organization` (current tenant), `PATCH /organization` (settings subset).
-10. **Events:** `OrganizationUpdated`.
+9. **API:** `GET /organization` (current tenant), `PATCH /organization` (settings subset). **Deferred to P1-LN04:** both need the authenticated tenant context, and the organisation id must never come from a client-supplied header or body. P1-LN01 delivers the service they will call (`OrganizationService.get` / `updateSettings` with the `If-Match` version check) and the wire schemas (`OrganizationDto`, `OrganizationSettingsPatch`).
+10. **Events:** `OrganizationUpdated` (payload: the settings that changed, `{from, to}`).
 11. **Security:** `organization.manage` permission for PATCH (wired when P1-LN06 lands).
 12. **Validation:** currency must exist; timezone is a valid IANA zone; fiscal-year start month 1–12; legal name 2–200 chars.
-13. **Unit:** entity invariants. 14. **Integration:** migration + seed; PATCH respects version (`If-Match`).
+13. **Unit:** entity invariants. 14. **Integration:** migration + seed; the service rejects a stale version (the HTTP `If-Match` mapping is tested in P1-LN04).
 15. **Acceptance:** organisation can be created via service with MWK and `Africa/Blantyre`; invalid currency rejected; no Malawi-specific rule appears in code (grep check).
 16. **Docs:** DATABASE_DESIGN organisation section.
+    **Decisions recorded:** country and functional currency are immutable after creation (database trigger), because every posted amount depends on them; the PATCH settings subset is name, legal name, time zone and fiscal-year start month; reference data is read-only for the application role and changes through migrations; organisations are never deleted.
 
 ## P1-LN03 Authentication foundation
 1. P1-LN03 2. Authentication foundation
@@ -103,7 +104,7 @@ Nodes P0-LN01–P0-LN09 are the documents in this repository (architecture, ADRs
 6. **DB:** policies and `FORCE ROW LEVEL SECURITY`; `memberships` skeleton comes in P1-LN05; helper SQL function `current_org_id()`.
 7. **Backend:** `TenantContextMiddleware`, `TransactionalRequestInterceptor`, repository base class.
 8. **Frontend:** none.
-9. **API:** none new; `GET /auth/me` returns active organisation; `POST /auth/switch-organization` (validates membership once P1-LN05 exists).
+9. **API:** `GET /organization` and `PATCH /organization` (moved here from P1-LN01; `If-Match` → `OrganizationService.updateSettings`, 412 `version_conflict` on mismatch); `GET /auth/me` returns active organisation; `POST /auth/switch-organization` (validates membership once P1-LN05 exists).
 10. **Events:** none.
 11. **Security:** org id never read from body/query/headers supplied by client; cross-tenant ids return 404; app role has no BYPASSRLS; `SET LOCAL` only (pool-safe).
 12. **Validation:** missing tenant context aborts the request with 500-class internal error that is logged (fail closed).

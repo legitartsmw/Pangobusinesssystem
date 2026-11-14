@@ -39,6 +39,7 @@ Tier-1 = effect already applied in the originating transaction; event announces 
 | Event | Producer | Key payload | Tier-2 consumers |
 |---|---|---|---|
 | OrganizationRegistered | foundation | orgId, ownerUserId, country, currency | seed defaults (settings, chart template, roles) |
+| OrganizationUpdated | foundation | changes: `{ setting: { from, to } }` for name, legalName, timezone, fiscalYearStartMonth (only what changed) | audit (P1-LN10), cache invalidation |
 | UserInvited / UserActivated | foundation | userId, roles | notification |
 | CustomerCreated / SupplierCreated / ProductCreated | foundation | id, name, type | search index, automation |
 | SaleCompleted | pos | saleId, branchId, lines[], payments[], totals, customerId? | dashboards, notifications, automation, anomaly checks, CRM activity |

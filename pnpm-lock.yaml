@@ -47,6 +47,9 @@ importers:
       '@sme/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@sme/foundation':
+        specifier: workspace:*
+        version: link:../../packages/modules/foundation
       '@sme/kernel':
         specifier: workspace:*
         version: link:../../packages/kernel
@@ -118,7 +121,14 @@ importers:
 
   packages/modules/finance: {}
 
-  packages/modules/foundation: {}
+  packages/modules/foundation:
+    dependencies:
+      '@sme/contracts':
+        specifier: workspace:*
+        version: link:../../contracts
+      '@sme/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
 
 packages:
 

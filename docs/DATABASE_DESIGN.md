@@ -88,7 +88,8 @@ Source documents (sales, GRNs, adjustments, ...) link to their effects by `(sour
 
 ## 4. Foundation tables (Phase 1)
 
-- `organizations` (name, legal_name, country_code, functional_currency, timezone, fiscal_year_start, status)
+- `organizations` (id, name, legal_name, country_code → `countries`, functional_currency → `currencies`, timezone, fiscal_year_start_month 1–12, status active/suspended/closed, `version`, timestamps). Tenant root, never deleted. A trigger enforces a valid IANA time zone, immutable id/country/functional currency, and version +1 per update.
+- `currencies` (code, name, minor_unit_exponent 0–6, active) and `countries` (code, name, default_currency_code, default_timezone, active): global reference data, read-only for `app_user`; seeded with MWK, USD, ZAR, ZMW, TZS and Malawi; more are added by migration
 - `branches` (organization_id, code, name, address, is_head_office, status)
 - `users` (email unique, password_hash, status, mfa fields reserved) — global table, **not** tenant-scoped, RLS not applied; exposure limited by service layer
 - `memberships` (user_id, organization_id, status, default_branch_id)
