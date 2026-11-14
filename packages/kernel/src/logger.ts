@@ -14,6 +14,11 @@ const SENSITIVE_KEY =
 const URL_CREDENTIALS = /(\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@]+:)[^\s@/]+@/gi;
 const MAX_DEPTH = 6;
 
+/** True for keys that must never appear in logs or event payloads (password, token, secret...). */
+export function isSensitiveKey(key: string): boolean {
+  return SENSITIVE_KEY.test(key.toLowerCase().replace(/[^a-z0-9]/g, ''));
+}
+
 function scrubString(value: string): string {
   return value.replace(URL_CREDENTIALS, `$1${REDACTED}@`);
 }
@@ -42,9 +47,7 @@ export function redact(value: unknown, depth = 0, seen = new WeakSet<object>()):
 
   const out: Record<string, unknown> = {};
   for (const [key, inner] of Object.entries(value)) {
-    out[key] = SENSITIVE_KEY.test(key.toLowerCase().replace(/[^a-z0-9]/g, ''))
-      ? REDACTED
-      : redact(inner, depth + 1, seen);
+    out[key] = isSensitiveKey(key) ? REDACTED : redact(inner, depth + 1, seen);
   }
   return out;
 }

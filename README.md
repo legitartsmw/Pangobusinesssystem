@@ -2,7 +2,7 @@
 
 An intelligent, modular, event-driven business operating platform for SMEs, starting with Malawi (MWK) and designed for other markets.
 
-**Status:** Phase 0 documents drafted; P1-LN00 (scaffold) and P1-LN11 (platform kernel: Money, ids, errors, logging, migrations) implemented. API exposes `/health` and `/ready`; no business features yet.
+**Status:** Phase 0 documents drafted; P1-LN00 (scaffold) and P1-LN11 (platform kernel: Money, ids, errors, logging, migrations) and P1-LN12 (transactional outbox, relay worker, command idempotency) implemented. API exposes `/health` and `/ready`; no business features yet.
 
 ## Quick start
 ```
@@ -40,7 +40,7 @@ TypeScript modular monolith (NestJS on Fastify) over a single PostgreSQL 16 data
 | [docs/DECISIONS/](docs/DECISIONS/) | Architecture Decision Records ADR-0001…0011 |
 
 ## Next step
-Open Phase 0 decisions are in `docs/DEVELOPMENT_ROADMAP.md` §6. Next leaf node: **P1-LN12: Outbox, idempotency and event primitives**.
+Open Phase 0 decisions are in `docs/DEVELOPMENT_ROADMAP.md` §6. Next leaf node: **P1-LN01: Organisation data model** (or P1-LN03; both depend only on the kernel).
 
 ## Working method
 Leaf-node development: smallest independently testable units, complete only with evidence (tests, acceptance criteria, review). See `docs/LEAF_NODE_REGISTER.md`.

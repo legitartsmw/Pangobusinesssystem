@@ -18,7 +18,8 @@
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down",
     "dev": "pnpm -F @sme/contracts build && pnpm --parallel -F @sme/api -F @sme/web dev",
-    "db:migrate": "pnpm -F @sme/api db:migrate"
+    "db:migrate": "pnpm -F @sme/api db:migrate",
+    "worker": "pnpm -F @sme/api worker"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -24,7 +24,11 @@ Business operations are explicit commands, not generic status edits.
 
 ## 3. Idempotency and concurrency
 
-- All non-GET requests accept `Idempotency-Key` (UUID). Required for money/stock-affecting commands. Same key + same body → stored response; same key + different body → `409 idempotency_key_reuse`.
+- All non-GET requests accept `Idempotency-Key` (UUID). Required for money/stock-affecting commands (endpoints opt in with `@Idempotent()`; a missing key is `400 validation_failed` with detail code `idempotency_key_required`, a malformed one `idempotency_key_invalid`). Same key + same request → the stored response, with the header `Idempotent-Replayed: true`; same key + different request (method, URL, canonical body) → `409 idempotency_key_reuse`.
+  - Keys are scoped per organisation and per endpoint (`METHOD /route/:template`); the same UUID on another endpoint is independent. Unauthenticated endpoints use a shared public scope until P1-LN04.
+  - Only successful (2xx) responses are stored, and the stored response commits atomically with the business effect. A failed command leaves no trace, so the client may retry with the same key.
+  - A duplicate that arrives while the original is still running waits for it (up to 10 s) and then replays; if the original is still running after that, `409 conflict` "still being processed" is returned and the client retries.
+  - Records expire after 24 h; after that the key can be reused.
 - Mutable resources return `version`; updates send `If-Match`. Mismatch → `412 version_conflict`.
 
 ## 4. Pagination, filtering, sorting

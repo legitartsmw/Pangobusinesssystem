@@ -9,6 +9,9 @@ export const EnvSchema = z.object({
     .string()
     .min(1)
     .refine((value) => /^postgres(ql)?:\/\//.test(value), 'must be a postgres:// URL'),
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+  OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().min(50).max(60_000).default(1000),
+  OUTBOX_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(50).default(8),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

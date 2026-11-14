@@ -48,7 +48,7 @@ Nodes P0-LN01–P0-LN09 are the documents in this repository (architecture, ADRs
 
 ## P1-LN12 Outbox, idempotency and event primitives
 1. P1-LN12 2. Outbox, idempotency and event primitives
-3. **Objective:** `outbox_events`, `processed_events`, `idempotency_keys`; `OutboxWriter` usable inside any transaction; relay worker (pg-boss, `SKIP LOCKED`) with retry, backoff and dead-letter; `IdempotencyInterceptor`; in-process subscriber registry; `EventEnvelope` type in contracts.
+3. **Objective:** `outbox_events`, `processed_events`, `idempotency_keys`; `OutboxWriter` usable inside any transaction; relay worker (plain `SKIP LOCKED` polling loop; pg-boss deferred, see ADR-0002 P1-LN12 notes) with retry, backoff and dead-letter; `IdempotencyInterceptor`; in-process subscriber registry; `EventEnvelope` type in contracts.
 4. **Justification:** prerequisite for safe automation and for never double-processing (ADR-0004).
 5. **Dependencies:** P1-LN11.
 6. **DB:** migrations for the three tables, indexes on `(status, available_at)`, unique `(consumer, event_id)`, unique `(organization_id, key, endpoint)`. RLS added when P1-LN04 lands (tables created tenant-aware now).
@@ -109,6 +109,7 @@ Nodes P0-LN01–P0-LN09 are the documents in this repository (architecture, ADRs
 12. **Validation:** missing tenant context aborts the request with 500-class internal error that is logged (fail closed).
 13. **Unit:** context builder; policy-check script parser. 14. **Integration:** two organisations, same IDs probed via API and raw SQL as `app_user`: zero rows visible/writable across tenants; forgetting `SET LOCAL` returns zero rows; pooled connection reuse does not leak context.
 15. **Acceptance:** isolation suite passes for every existing table; CI policy check demonstrably fails on a table without RLS.
+    **Carry-overs from P1-LN12:** (a) `outbox_events`, `outbox_sequences`, `processed_events`, `idempotency_keys` get RLS, but the relay is cross-tenant by nature: it needs a dedicated role or policy (e.g. a `relay` role with a narrowly scoped bypass for those four tables only) and handlers must then run with the event's organisation set via `SET LOCAL app.org_id`; (b) replace the default `IDEMPOTENCY_SCOPE` resolver (nil UUID) with the authenticated organisation; unauthenticated endpoints keep the public scope; (c) `idempotency_keys` and `outbox_*` writes happen inside the per-request transaction, so confirm the tenant wrapper and `IdempotencyInterceptor` share one transaction (they do via `DatabaseService.transaction()` joining the ambient one).
 16. **Docs:** ADR-0003 status update, SECURITY_MODEL §3.
 
 ## P1-LN10 Audit event recording

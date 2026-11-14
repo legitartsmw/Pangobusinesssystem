@@ -33,5 +33,13 @@ Tier 1 handlers are *domain services*, not event subscribers, because a retried 
 ## Reconciliation
 Scheduled jobs verify: stock balance = sum of movements; inventory control account = stock valuation; AR/AP control accounts = open sub-ledger items; every completed source document has its expected journals/movements; outbox backlog and dead letters. Findings are recorded as `reconciliation_issues` and alerted, never auto-corrected silently (P2-LN37).
 
+## Implementation notes (P1-LN12, 2026-11-14)
+- **Sequencing.** Each aggregate has a counter row (`outbox_sequences`) locked until commit, so concurrent writers on one aggregate serialise and sequences are gapless; a rolled-back transaction consumes nothing.
+- **Relay.** Claims one event at a time (`FOR UPDATE SKIP LOCKED`) and handles it in one transaction that also holds the row lock; a crash rolls everything back and the event is simply claimed again. An event is not claimable while an earlier `pending` event of the same aggregate exists (head-of-line, per aggregate only). Dead letters do not block.
+- **Consumers** each run in a savepoint together with their `processed_events` insert. Failure rolls back that consumer only; the event is retried while other consumers' effects stay committed and are skipped on redelivery.
+- **Immutability.** A database trigger forbids changing event content, reopening a delivered event, and deleting anything that is not delivered (retention may delete delivered rows).
+- **Command idempotency** inserts the key row in the business transaction (`INSERT … ON CONFLICT DO NOTHING`). A concurrent duplicate blocks on the unique index until the original commits (then replays) or rolls back (then executes), so no "in progress" state exists. `lock_timeout` bounds the wait.
+- **Dead-letter operations** (`listDeadLetters`, `requeueDeadLetters`, `outboxStats`) are application functions; the screen and `platform.ops` permission come later. Raising `reconciliation_issues` on dead letters belongs to P2-LN37.
+
 ## Consequences
 Strong correctness for money and stock; simple mental model; slightly more coupling between modules at orchestration points (managed via public service interfaces). Tier 2 gives the event-driven extensibility the product vision requires.

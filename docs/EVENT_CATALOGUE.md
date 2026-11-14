@@ -12,14 +12,25 @@ Events are immutable facts, named in past tense, emitted through the transaction
   "occurredAt": "2026-11-13T20:04:11.120Z",
   "organizationId": "uuid",
   "branchId": "uuid | null",
-  "actor": { "type": "user | system | automation | ai_approved", "id": "uuid", "ipRequestId": "req_..." },
+  "actor": { "type": "user | system | automation | ai_approved", "id": "uuid | null" },
   "aggregate": { "type": "Sale", "id": "uuid" },
+  "sequence": 1,
   "correlationId": "uuid",
   "causationId": "uuid | null",
+  "requestId": "req_... | null",
   "payload": { }
 }
 ```
+Defined as `EventEnvelope` in `packages/contracts/src/events.ts` (P1-LN12). `sequence` is a gapless per-aggregate counter (1, 2, 3…) assigned inside the writing transaction; `requestId` is the HTTP request that caused the event, for log correlation.
+
 Rules: payload contains identifiers and the facts needed by consumers (amounts, quantities), never secrets. Breaking changes bump `version`; old versions are supported until consumers migrate. Events are stored in `outbox_events` (retained per policy) and are the basis of webhooks.
+
+### Consumer contract (confirmed in P1-LN12)
+- **At-least-once.** An event can be delivered more than once (crash, retry, replay). Consumers register with a unique name (`SubscriberRegistry.subscribe`) and receive `(event, tx)`.
+- **Effect and marker are atomic.** The relay records `processed_events (consumer, event_id)` and runs the handler in one savepoint of the delivery transaction. A consumer's effect is applied once even when the event is redelivered because a *different* consumer failed. Consumer writes must go through the supplied `tx`; side effects outside the database (email, HTTP) are not protected by this and must be idempotent themselves.
+- **Ordering.** Events of one aggregate are delivered in `sequence` order while earlier events are pending. A *dead-lettered* event stops blocking, so after a replay it can arrive after later events: consumers that need strict order compare `sequence`.
+- **Failure.** A throwing consumer is rolled back alone; the event is retried with backoff (5 s doubling to 15 min) and parked as a dead letter after 8 attempts (`OUTBOX_MAX_ATTEMPTS`). Operations: `docs/runbooks/replay-dead-letters.md`.
+- **Payload.** Plain JSON only (no bigint, NaN or circular values), at most 256 KiB, and keys that look like secrets (password, token, secret…) are rejected at write time.
 
 ## 2. Catalogue
 

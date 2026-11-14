@@ -9,7 +9,9 @@
     "typecheck": "tsc -b",
     "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
     "start": "node dist/main.js",
-    "db:migrate": "tsx --env-file-if-exists=../../.env src/database/migrate.ts"
+    "db:migrate": "tsx --env-file-if-exists=../../.env src/database/migrate.ts",
+    "worker": "tsx --env-file-if-exists=../../.env src/worker.ts",
+    "start:worker": "node dist/worker.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.5.0",

@@ -15,6 +15,19 @@ describe('loadEnv', () => {
     });
   });
 
+  it('applies defaults for pool and outbox settings and validates their ranges', () => {
+    const env = loadEnv(valid);
+    expect(env).toMatchObject({
+      DATABASE_POOL_MAX: 10,
+      OUTBOX_POLL_INTERVAL_MS: 1000,
+      OUTBOX_MAX_ATTEMPTS: 8,
+    });
+    expect(() => loadEnv({ ...valid, DATABASE_POOL_MAX: '0' })).toThrowError(/DATABASE_POOL_MAX/);
+    expect(() => loadEnv({ ...valid, OUTBOX_MAX_ATTEMPTS: '0' })).toThrowError(
+      /OUTBOX_MAX_ATTEMPTS/,
+    );
+  });
+
   it('coerces PORT from a string', () => {
     expect(loadEnv({ ...valid, PORT: '8080' }).PORT).toBe(8080);
   });

@@ -32,6 +32,11 @@ The repository is empty, so there is no existing stack to preserve. Requirements
 - **Tests need legacy decorators enabled globally.** Vitest 5 (Vite 8, Oxc) does not apply `experimentalDecorators` to test files because the package tsconfigs exclude them; `vitest.config.mts` sets `oxc.decorator.legacy`.
 - **Request ids** use Fastify's `genReqId` (honours a safe `x-request-id` header, otherwise `req_<uuidv7>`); the id is also stored in `AsyncLocalStorage` so every log line written during a request carries it.
 
+### P1-LN12 notes (2026-11-14) — deviation from the table above
+- **The outbox relay is a plain polling loop, not pg-boss.** `FOR UPDATE SKIP LOCKED` on `outbox_events` already gives transactional enqueue, multi-worker safety, retry and dead-lettering, and avoids a second queue schema and a dependency for a single use. pg-boss is deferred until scheduled or delayed jobs are needed (reconciliation, retention, reminders: P2-LN37 onwards); at that point it is adopted by ADR and the relay may stay as is.
+- **The relay runs as a separate process** (`pnpm worker`, `node dist/worker.js`), using the same codebase and `DATABASE_URL`. Several instances may run at once.
+- **Data access** remains plain parameterised SQL through the `SqlExecutor` port in the kernel; Kysely has not been introduced yet.
+
 ## Hosting note (open decision for the owner)
 PostgreSQL may be hosted on a managed provider (Supabase Postgres is a candidate since it is already used elsewhere by the owner). The NestJS API needs a long-running Node host (container platform or VPS); static serverless hosting alone is not enough because of background jobs. Auth is **not** delegated to a provider (ADR-0008) so the choice of host does not lock the product in. Recorded in `docs/DEPLOYMENT_GUIDE.md`.
 

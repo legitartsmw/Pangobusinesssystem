@@ -1,33 +1,24 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { Client } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { migrate } from './migrator.js';
+import { afterAll, describe, expect, it } from 'vitest';
+import {
+  createFreshDatabase,
+  realMigrationsDir as realMigrations,
+  testDatabaseUrl as adminUrl,
+} from '../testing/database.testkit.js';
+import { loadMigrationFiles, migrate } from './migrator.js';
 
 // Needs a PostgreSQL login that may CREATE DATABASE and CREATE ROLE (docker-compose's `sme`
 // user and the CI service user are superusers). Each test migrates a fresh throw-away database.
-const adminUrl = process.env.TEST_DATABASE_URL;
-if (!adminUrl && process.env.CI) {
-  throw new Error('TEST_DATABASE_URL must be set in CI so integration tests cannot be skipped');
-}
-
-const realMigrations = fileURLToPath(new URL('../../../../db/migrations', import.meta.url));
-
 async function withFreshDatabase(fn: (url: string) => Promise<void>): Promise<void> {
-  const name = `sme_mig_${randomBytes(6).toString('hex')}`;
-  const admin = new Client({ connectionString: adminUrl });
-  await admin.connect();
-  await admin.query(`CREATE DATABASE "${name}"`);
-  const url = new URL(adminUrl as string);
-  url.pathname = `/${name}`;
+  const database = await createFreshDatabase();
   try {
-    await fn(url.toString());
+    await fn(database.url);
   } finally {
-    await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
-    await admin.end();
+    await database.drop();
   }
 }
 
@@ -53,14 +44,11 @@ afterAll(async () => {
 });
 
 describe.skipIf(!adminUrl)('migrator against PostgreSQL', () => {
-  beforeAll(() => {
-    expect(adminUrl).toBeTruthy();
-  });
-
-  it('applies 0001_baseline to an empty database', async () => {
+  it('applies every real migration, in order, to an empty database', async () => {
     await withFreshDatabase(async (url) => {
+      const files = await loadMigrationFiles(realMigrations);
       const result = await migrate({ connectionString: url, directory: realMigrations });
-      expect(result.applied).toEqual(['0001']);
+      expect(result.applied).toEqual(files.map((file) => file.version));
 
       const extensions = await query<{ extname: string }>(url, 'SELECT extname FROM pg_extension');
       expect(extensions.map((e) => e.extname)).toEqual(
@@ -70,7 +58,7 @@ describe.skipIf(!adminUrl)('migrator against PostgreSQL', () => {
       const sql = await readFile(path.join(realMigrations, '0001_baseline.sql'), 'utf8');
       const [row] = await query<{ version: string; name: string; checksum: string }>(
         url,
-        'SELECT version, name, checksum FROM schema_migrations',
+        "SELECT version, name, checksum FROM schema_migrations WHERE version = '0001'",
       );
       expect(row).toEqual({
         version: '0001',
@@ -115,11 +103,12 @@ describe.skipIf(!adminUrl)('migrator against PostgreSQL', () => {
 
   it('is idempotent: a second run applies nothing', async () => {
     await withFreshDatabase(async (url) => {
+      const { length } = await loadMigrationFiles(realMigrations);
       await migrate({ connectionString: url, directory: realMigrations });
       const second = await migrate({ connectionString: url, directory: realMigrations });
-      expect(second).toEqual({ applied: [], alreadyApplied: 1 });
+      expect(second).toEqual({ applied: [], alreadyApplied: length });
       const rows = await query(url, 'SELECT 1 FROM schema_migrations');
-      expect(rows).toHaveLength(1);
+      expect(rows).toHaveLength(length);
     });
   });
 
