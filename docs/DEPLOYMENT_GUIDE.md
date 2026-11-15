@@ -20,6 +20,8 @@ Client (PWA) ─▶ CDN/static host ─▶ API service (Node, N instances)
 ## 3. Configuration (names only)
 `DATABASE_URL`, `DATABASE_MIGRATOR_URL`, `SESSION_SECRET`, `ENCRYPTION_KEY`, `APP_BASE_URL`, `CORS_ORIGINS`, `OBJECT_STORAGE_*`, `SMTP_*`/`EMAIL_PROVIDER_*`, `SMS_PROVIDER_*`, `LOG_LEVEL`, `SENTRY_DSN` (optional). Secrets come from the platform secret store.
 
+Authentication settings (all optional, defaults shown in `.env.example`): `APP_ORIGINS` (browser origins allowed to call the API with cookies, comma-separated; set to the real web origin), `SESSION_IDLE_MINUTES`, `SESSION_ABSOLUTE_MINUTES`, `COOKIE_SECURE` (must be true in production; the API refuses to start otherwise) and `TRUST_PROXY` (set to `true` only behind a trusted reverse proxy, otherwise login throttling sees the proxy's address for every client).
+
 ## 3a. Database roles per environment
 Run once per environment, as an administrator, after the first `pnpm db:migrate` has created `app_user`:
 ```sql

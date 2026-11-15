@@ -49,7 +49,9 @@ describe.skipIf(!testDatabaseUrl)('organisation data model against PostgreSQL', 
     await database.drop();
   });
   beforeEach(async () => {
-    await rows('TRUNCATE outbox_events, outbox_sequences, organizations');
+    await rows(
+      'TRUNCATE outbox_events, outbox_sequences, login_attempts, sessions, users, organizations',
+    );
   });
 
   describe('reference data', () => {

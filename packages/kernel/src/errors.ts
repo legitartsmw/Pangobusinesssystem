@@ -87,7 +87,11 @@ export class BusinessRuleViolation extends AppError {
 }
 
 export class RateLimitedError extends AppError {
-  constructor(message = 'Too many requests. Try again later.') {
+  constructor(
+    message = 'Too many requests. Try again later.',
+    /** Sent as the Retry-After header. */
+    readonly retryAfterSeconds?: number,
+  ) {
     super('rate_limited', message);
   }
 }

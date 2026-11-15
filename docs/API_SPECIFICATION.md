@@ -76,6 +76,21 @@ Error (all errors, from the central exception filter):
 
 Cookie session for the web app (CSRF-protected); `Authorization: Bearer sme_live_...` API keys for integrations (Phase 5), scoped to permissions and hashed at rest.
 
+**Default-deny.** Every route requires a live session unless it is explicitly `@Public()`. The reviewed public set is `GET /health`, `GET /ready` and `POST /api/v1/auth/login`; an integration test enumerates all registered routes and fails if another becomes reachable without a session.
+
+| Endpoint | Purpose | Notes |
+|---|---|---|
+| `POST /api/v1/auth/login` | `{email, password}` → session | Sets cookie `sme_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` in production); returns `{user, activeOrganizationId, csrfToken, expiresAt}`. Unknown account, wrong password and disabled account all return the same `401 unauthenticated` "Invalid email or password." `429 rate_limited` + `Retry-After` when throttled. |
+| `GET /api/v1/auth/me` | Current session | Also the way a reloaded SPA recovers its `csrfToken`. |
+| `POST /api/v1/auth/logout` | End this session | `204`; session revoked server-side. |
+| `POST /api/v1/auth/logout-all` | End every session of the user | `204`. |
+| `POST /api/v1/auth/password/change` | `{currentPassword, newPassword}` | Revokes **all** sessions, issues a fresh cookie and CSRF token. Wrong current password → `400` field error (and counts toward throttling). |
+
+- **CSRF:** every `POST/PUT/PATCH/DELETE` with a session must send the session's token in the `x-csrf-token` header, otherwise `403 forbidden`. In addition, any state-changing request carrying a browser `Origin` header must come from `APP_ORIGINS` (this also blocks login CSRF).
+- **Sessions:** server-side; the cookie holds an opaque 256-bit token and only its SHA-256 is stored. Idle (sliding) expiry 8 h and absolute expiry 7 days by default (`SESSION_IDLE_MINUTES`, `SESSION_ABSOLUTE_MINUTES`); an expired session answers `401 session_expired` and the cookie is cleared.
+- **Throttling:** 5 failed attempts per account or 20 per IP within 15 minutes block further attempts (even with the right password) until enough failures age out. Unknown accounts are throttled identically. Blocked attempts are not recorded, so hammering cannot extend a block.
+- **Password policy:** 12–128 characters, not built from the e-mail address, not a single repeated character, not in the breached/common list (pluggable hook).
+
 ## 7. Authorisation
 
 Each endpoint declares a required permission code (e.g. `sales.complete`, `inventory.adjust.approve`). The check runs in the application layer, not only the controller, so background jobs and AI tools hit the same enforcement.

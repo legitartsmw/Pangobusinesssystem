@@ -6,6 +6,14 @@ Defence in depth; deny by default; least privilege; every automated or human act
 ## 2. Identity and sessions (ADR-0008)
 Argon2id passwords, server-side sessions in PostgreSQL, `HttpOnly`/`Secure`/`SameSite=Lax` cookies, CSRF protection, login throttling, session revocation, MFA-ready schema.
 
+Implemented in P1-LN03 (details in `API_SPECIFICATION.md` §6):
+- **Passwords:** Argon2id (19 MiB, 2 iterations, 1 lane, the OWASP minimum) through a `PasswordHasher` port; parameters live in each hash and weaker hashes are upgraded at the next login. Policy: 12–128 characters, no e-mail-derived or single-character passwords, breached/common check behind a pluggable hook (built-in list only; a k-anonymity service such as Have I Been Pwned can be plugged in).
+- **Sessions:** opaque random token; only its SHA-256 is stored, so a database leak yields no usable cookies. Sliding 8 h idle expiry, 7-day absolute expiry, revocation on logout, "log out everywhere", and on password change (all sessions revoked, fresh one issued). A disabled user's sessions stop working immediately.
+- **Request protection:** default-deny guard, per-session CSRF token compared in constant time, `Origin` allow-list on state-changing requests, `Secure` cookie required in production (boot fails otherwise).
+- **Abuse:** per-account and per-IP failure throttling that also covers unknown accounts and password-change guessing; identical response for every kind of failed login; one hash verification is spent even for unknown accounts so timing does not reveal them.
+- **Audit:** `UserLoggedIn`, `UserLoginFailed`, `PasswordChanged`, `PasswordChangeFailed`, `SessionRevoked`, `AllSessionsRevoked` are logged as structured audit lines (accounts identified by user id or a hash, never by raw e-mail for unknown accounts, never with passwords or tokens) until `audit_events` exists (P1-LN10).
+- **Limits to know:** throttle counters are read-then-write, so a burst of parallel guesses can overshoot the limit by a few attempts; the client IP is only trustworthy when `TRUST_PROXY` is set correctly behind a real proxy; MFA columns exist but are unused until Phase 5.
+
 ## 3. Multi-tenancy (ADR-0003)
 Authoritative isolation is PostgreSQL RLS (forced) keyed by `app.org_id`, set per transaction from the authenticated session. Application-layer tenant context and composite FKs add independent layers. Cross-tenant requests behave as `404`, not `403`.
 

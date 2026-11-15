@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import type { IncomingMessage } from 'node:http';
 import type { Http2ServerRequest } from 'node:http2';
 import type { Type } from '@nestjs/common';
+import fastifyCookie from '@fastify/cookie';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -21,6 +22,10 @@ export interface CreateAppOptions {
   idempotencyScope?: AppModuleOptions['idempotencyScope'];
   /** @internal Test seam, see AppModuleOptions. */
   idempotencyLockWaitMs?: number;
+  /** @internal Test seam, see AppModuleOptions. */
+  authOptions?: AppModuleOptions['authOptions'];
+  /** @internal Test seam: called for every route registered (route-inventory test). */
+  onRoute?: (route: { method: string | string[]; url: string }) => void;
 }
 
 export async function createApp(
@@ -36,11 +41,13 @@ export async function createApp(
       extraControllers: options.extraControllers,
       idempotencyScope: options.idempotencyScope,
       idempotencyLockWaitMs: options.idempotencyLockWaitMs,
+      authOptions: options.authOptions,
     }),
     new FastifyAdapter({
       genReqId: (request: IncomingMessage | Http2ServerRequest) =>
         resolveRequestId(request.headers['x-request-id']),
       requestIdHeader: false,
+      trustProxy: env.TRUST_PROXY,
     }),
     { logger: env.NODE_ENV === 'test' && !options.logger ? false : new NestLoggerAdapter(logger) },
   );
@@ -54,6 +61,15 @@ export async function createApp(
       void reply.header('x-request-id', request.id);
       runWithRequestContext({ requestId: request.id }, done);
     });
+
+  const onRoute = options.onRoute;
+  if (onRoute) {
+    app
+      .getHttpAdapter()
+      .getInstance()
+      .addHook('onRoute', (route) => onRoute({ method: route.method, url: route.url }));
+  }
+  await app.register(fastifyCookie);
 
   app.enableShutdownHooks();
   await app.init();

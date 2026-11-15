@@ -11,6 +11,7 @@ import {
   getRequestContext,
 } from '@sme/kernel';
 import { createApp } from '../app.js';
+import { Public } from '../auth/public.decorator.js';
 import { loadEnv } from '../config/env.js';
 import { ZodValidationPipe } from './zod-validation.pipe.js';
 
@@ -20,6 +21,7 @@ const CreateThing = z.object({
 });
 
 // Test-only routes, mounted through the createApp seam.
+@Public()
 @Controller('_t')
 class TestController {
   @Get('not-found')

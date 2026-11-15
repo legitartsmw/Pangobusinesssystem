@@ -66,6 +66,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
       this.logger.info('Request rejected', { ...route, code: body.error.code });
     }
 
+    if (error instanceof RateLimitedError && error.retryAfterSeconds !== undefined) {
+      void reply.header('retry-after', String(error.retryAfterSeconds));
+    }
     void reply.status(status).send(body);
   }
 }

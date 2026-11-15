@@ -10,6 +10,7 @@ import {
   uuidv7,
 } from '@sme/kernel';
 import { createApp } from '../app.js';
+import { Public } from '../auth/public.decorator.js';
 import { loadEnv } from '../config/env.js';
 import { DATABASE } from '../database/database.service.js';
 import type { Database } from '../database/database.service.js';
@@ -21,6 +22,7 @@ import { PUBLIC_IDEMPOTENCY_SCOPE } from './idempotency.tokens.js';
 
 let executions = 0;
 
+@Public()
 @Controller('_idem')
 class OrdersController {
   constructor(

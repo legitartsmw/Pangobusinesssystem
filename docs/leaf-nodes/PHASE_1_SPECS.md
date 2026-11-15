@@ -95,6 +95,7 @@ Nodes P0-LN01–P0-LN09 are the documents in this repository (architecture, ADRs
 13. **Unit:** hasher parameters, throttle policy, token generation entropy. 14. **Integration:** login/logout flows; expired and revoked sessions rejected; CSRF missing → 403; throttle triggers 429 after threshold; password change revokes other sessions.
 15. **Acceptance:** all above pass; no endpoint except login/registration is reachable unauthenticated (route inventory test).
 16. **Docs:** SECURITY_MODEL §2 confirmed.
+    **Decisions recorded:** routes are protected by default (a `@Public()` opt-out, enforced by a route-inventory test) instead of opting in to a guard; the CSRF token is per session and returned by login and `GET /auth/me`; an `Origin` allow-list also protects the unauthenticated login; password change revokes *all* sessions including the caller's and issues a new one; throttling counts failures only and does not record blocked attempts. `@node-rs/argon2` (prebuilt binaries, no compiler) is used because Node 22 has no built-in Argon2; `@fastify/cookie` handles cookies. There is no registration endpoint: users are created through `AuthService.createUser` (P1-LN02 exposes it).
 
 ## P1-LN04 Tenant isolation
 1. P1-LN04 2. Tenant isolation: RLS and middleware
@@ -110,6 +111,7 @@ Nodes P0-LN01–P0-LN09 are the documents in this repository (architecture, ADRs
 12. **Validation:** missing tenant context aborts the request with 500-class internal error that is logged (fail closed).
 13. **Unit:** context builder; policy-check script parser. 14. **Integration:** two organisations, same IDs probed via API and raw SQL as `app_user`: zero rows visible/writable across tenants; forgetting `SET LOCAL` returns zero rows; pooled connection reuse does not leak context.
 15. **Acceptance:** isolation suite passes for every existing table; CI policy check demonstrably fails on a table without RLS.
+    **Carry-overs from P1-LN03:** (d) set `sessions.active_org_id` and `app.user_id` from the session; (e) allow-list the global tables `users`, `sessions`, `login_attempts` in the RLS policy check; (f) the session guard currently authenticates outside any transaction; the tenant wrapper must begin its transaction after the guard and set the context from `request.auth`.
     **Carry-overs from P1-LN12:** (a) `outbox_events`, `outbox_sequences`, `processed_events`, `idempotency_keys` get RLS, but the relay is cross-tenant by nature: it needs a dedicated role or policy (e.g. a `relay` role with a narrowly scoped bypass for those four tables only) and handlers must then run with the event's organisation set via `SET LOCAL app.org_id`; (b) replace the default `IDEMPOTENCY_SCOPE` resolver (nil UUID) with the authenticated organisation; unauthenticated endpoints keep the public scope; (c) `idempotency_keys` and `outbox_*` writes happen inside the per-request transaction, so confirm the tenant wrapper and `IdempotencyInterceptor` share one transaction (they do via `DatabaseService.transaction()` joining the ambient one).
 16. **Docs:** ADR-0003 status update, SECURITY_MODEL §3.
 

@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import type { DynamicModule, Type } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { AuthRepository, AuthService, CommonPasswordChecker } from '@sme/foundation';
+import type { AuthServiceOptions } from '@sme/foundation';
 import { IdempotencyStore, OutboxWriter } from '@sme/kernel';
 import type { Logger } from '@sme/kernel';
 import type { Env } from './config/env.js';
@@ -15,6 +17,11 @@ import {
 } from './idempotency/idempotency.tokens.js';
 import type { IdempotencyScopeResolver } from './idempotency/idempotency.tokens.js';
 import { OUTBOX_WRITER } from './outbox/outbox.tokens.js';
+import { Argon2PasswordHasher } from './auth/argon2-password-hasher.js';
+import { AuthController } from './auth/auth.controller.js';
+import { AUTH_SERVICE, PASSWORD_HASHER } from './auth/auth.tokens.js';
+import { LogAuthAuditSink } from './auth/log-audit-sink.js';
+import { SessionGuard } from './auth/session.guard.js';
 import { HealthController } from './health/health.controller.js';
 import { AllExceptionsFilter } from './http/all-exceptions.filter.js';
 import { LOGGER } from './logging/logger.token.js';
@@ -27,6 +34,8 @@ export interface AppModuleOptions {
   idempotencyScope?: IdempotencyScopeResolver;
   /** @internal Test seam: how long a duplicate waits for the in-flight original. */
   idempotencyLockWaitMs?: number;
+  /** @internal Test seam: clock, throttle and session policy for AuthService. */
+  authOptions?: AuthServiceOptions;
 }
 
 @Module({})
@@ -34,7 +43,7 @@ export class AppModule {
   static register(env: Env, options: AppModuleOptions): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, ...(options.extraControllers ?? [])],
+      controllers: [HealthController, AuthController, ...(options.extraControllers ?? [])],
       providers: [
         { provide: ENV, useValue: env },
         { provide: LOGGER, useValue: options.logger },
@@ -50,6 +59,27 @@ export class AppModule {
           useValue: options.idempotencyLockWaitMs ?? DEFAULT_LOCK_WAIT_MS,
         },
         IdempotencyInterceptor,
+        { provide: PASSWORD_HASHER, useValue: new Argon2PasswordHasher() },
+        {
+          provide: AUTH_SERVICE,
+          inject: [PASSWORD_HASHER],
+          useFactory: (hasher: Argon2PasswordHasher) =>
+            new AuthService(
+              new AuthRepository(),
+              hasher,
+              new CommonPasswordChecker(),
+              new LogAuthAuditSink(options.logger),
+              {
+                ...options.authOptions,
+                sessions: options.authOptions?.sessions ?? {
+                  idleMs: env.SESSION_IDLE_MINUTES * 60_000,
+                  absoluteMs: env.SESSION_ABSOLUTE_MINUTES * 60_000,
+                  touchIntervalMs: 60_000,
+                },
+              },
+            ),
+        },
+        { provide: APP_GUARD, useClass: SessionGuard },
         { provide: APP_FILTER, useClass: AllExceptionsFilter },
       ],
     };
