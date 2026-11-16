@@ -48,3 +48,20 @@ export {
   hashToken,
   normalizeEmail,
 } from './auth/tokens.js';
+
+// Memberships, roles and invitations (P1-LN05)
+export {
+  IdentityRepository,
+  SqlMembershipChecker,
+  invitationOrganization,
+  listUserOrganizations,
+} from './identity/identity.repository.js';
+export type { InvitationRecord, MemberRecord, RoleRecord } from './identity/identity.repository.js';
+export { IdentityService, INVITATION_TTL_DAYS } from './identity/identity.service.js';
+export type {
+  IdentityServiceOptions,
+  InvitationStatus,
+  RoleView,
+} from './identity/identity.service.js';
+export { OWNER_ROLE_NAME, SYSTEM_ROLES } from './identity/system-roles.js';
+export type { SystemRoleDefinition } from './identity/system-roles.js';

@@ -2,7 +2,7 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
 import { CSRF_HEADER, SESSION_COOKIE_NAME, SessionInfo } from '@sme/contracts';
-import type { AuthService, OrganizationService } from '@sme/foundation';
+import type { AuthService, IdentityService, OrganizationService } from '@sme/foundation';
 import { TenantContextError, createLogger, uuidv7 } from '@sme/kernel';
 import { createApp } from '../app.js';
 import { AUTH_SERVICE } from '../auth/auth.tokens.js';
@@ -16,6 +16,7 @@ import {
   isTenantTable,
   loadTableRls,
 } from '../database/rls-policy-check.js';
+import { IDENTITY_SERVICE } from '../identity/identity.tokens.js';
 import { ORGANIZATION_SERVICE } from '../organization/organization.tokens.js';
 import { createFreshDatabase, testDatabaseUrl } from '../testing/database.testkit.js';
 import type { TestDatabase } from '../testing/database.testkit.js';
@@ -29,6 +30,11 @@ const COVERED_TENANT_TABLES = [
   'outbox_events',
   'outbox_sequences',
   'idempotency_keys',
+  'memberships',
+  'roles',
+  'role_permissions',
+  'membership_roles',
+  'invitations',
 ];
 
 describe.skipIf(!testDatabaseUrl)('tenant isolation (ADR-0003)', () => {
@@ -40,7 +46,6 @@ describe.skipIf(!testDatabaseUrl)('tenant isolation (ADR-0003)', () => {
   let orgB: string;
   let sessionA: Record<string, string>;
   let sessionB: Record<string, string>;
-  const members = new Map<string, Set<string>>();
 
   const ctx = (organizationId: string) => ({ organizationId, userId: null, requestId: null });
   const adminCount = async (sql: string) =>
@@ -87,12 +92,6 @@ describe.skipIf(!testDatabaseUrl)('tenant isolation (ADR-0003)', () => {
       loadEnv({ NODE_ENV: 'test', DATABASE_URL: database.url, APP_ORIGINS: ORIGIN }),
       {
         logger: createLogger({ level: 'error', sink: () => undefined }),
-        authOptions: {
-          memberships: {
-            isMember: async (_tx, userId, organizationId) =>
-              members.get(userId)?.has(organizationId) ?? false,
-          },
-        },
       },
     );
     db = app.get<Database>(DATABASE);
@@ -110,8 +109,9 @@ describe.skipIf(!testDatabaseUrl)('tenant isolation (ADR-0003)', () => {
     );
     const a = await signIn('alpha@example.com');
     const b = await signIn('beta@example.com');
-    members.set(a.userId, new Set([orgA]));
-    members.set(b.userId, new Set([orgB]));
+    const identity = app.get<IdentityService>(IDENTITY_SERVICE);
+    await db.tenantTransaction(ctx(orgA), (tx) => identity.bootstrapOwner(tx, a.userId));
+    await db.tenantTransaction(ctx(orgB), (tx) => identity.bootstrapOwner(tx, b.userId));
     const sa = await switchTo(a, orgA);
     const sb = await switchTo(b, orgB);
     expect(sa.statusCode).toBe(200);
@@ -210,9 +210,29 @@ describe.skipIf(!testDatabaseUrl)('tenant isolation (ADR-0003)', () => {
 
     it('switching to an organisation you are not a member of is 404, and a real one rotates the token', async () => {
       const d = await signIn('delta@example.com');
-      members.set(d.userId, new Set([orgA]));
+      expect((await switchTo(d, orgA)).statusCode).toBe(404); // not a member yet
       expect((await switchTo(d, orgB)).statusCode).toBe(404);
       expect((await switchTo(d, uuidv7())).statusCode).toBe(404);
+
+      // Alpha's owner invites delta as a Viewer; delta accepts while signed in.
+      const roles = await app.inject({ method: 'GET', url: '/api/v1/roles', headers: sessionA });
+      const viewer = (roles.json() as Array<{ id: string; name: string }>).find(
+        (r) => r.name === 'Viewer',
+      );
+      const invite = await app.inject({
+        method: 'POST',
+        url: '/api/v1/users',
+        headers: sessionA,
+        payload: { email: 'delta@example.com', roleIds: [viewer?.id] },
+      });
+      expect(invite.statusCode, invite.body).toBe(201);
+      const accept = await app.inject({
+        method: 'POST',
+        url: '/api/v1/invitations/accept',
+        headers: { cookie: `${SESSION_COOKIE_NAME}=${d.token}`, [CSRF_HEADER]: d.csrf },
+        payload: { token: invite.json().token },
+      });
+      expect(accept.statusCode, accept.body).toBe(200);
       const ok = await switchTo(d, orgA);
       expect(ok.statusCode).toBe(200);
       expect(ok.token).not.toBe(d.token);

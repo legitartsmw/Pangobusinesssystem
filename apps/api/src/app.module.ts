@@ -6,6 +6,9 @@ import {
   AuthRepository,
   AuthService,
   CommonPasswordChecker,
+  IdentityRepository,
+  IdentityService,
+  SqlMembershipChecker,
   OrganizationRepository,
   OrganizationService,
 } from '@sme/foundation';
@@ -29,6 +32,13 @@ import { AuthController } from './auth/auth.controller.js';
 import { AUTH_SERVICE, PASSWORD_HASHER } from './auth/auth.tokens.js';
 import { LogAuthAuditSink } from './auth/log-audit-sink.js';
 import { SessionGuard } from './auth/session.guard.js';
+import { IDENTITY_SERVICE } from './identity/identity.tokens.js';
+import {
+  InvitationsController,
+  PermissionsController,
+  RolesController,
+  UsersController,
+} from './identity/identity.controllers.js';
 import { OrganizationController } from './organization/organization.controller.js';
 import { ORGANIZATION_SERVICE } from './organization/organization.tokens.js';
 import { TenantTransactionInterceptor } from './tenancy/tenant-transaction.interceptor.js';
@@ -58,6 +68,10 @@ export class AppModule {
         HealthController,
         AuthController,
         OrganizationController,
+        UsersController,
+        RolesController,
+        PermissionsController,
+        InvitationsController,
         ...(options.extraControllers ?? []),
       ],
       providers: [
@@ -91,6 +105,7 @@ export class AppModule {
               new LogAuthAuditSink(options.logger),
               {
                 ...options.authOptions,
+                memberships: options.authOptions?.memberships ?? new SqlMembershipChecker(),
                 sessions: options.authOptions?.sessions ?? {
                   idleMs: env.SESSION_IDLE_MINUTES * 60_000,
                   absoluteMs: env.SESSION_ABSOLUTE_MINUTES * 60_000,
@@ -102,6 +117,14 @@ export class AppModule {
         {
           provide: ORGANIZATION_SERVICE,
           useValue: new OrganizationService(new OrganizationRepository(), new OutboxWriter()),
+        },
+        {
+          provide: IDENTITY_SERVICE,
+          inject: [AUTH_SERVICE],
+          useFactory: (auth: AuthService) =>
+            new IdentityService(new IdentityRepository(), new OutboxWriter(), auth, {
+              clock: options.authOptions?.clock,
+            }),
         },
         { provide: APP_GUARD, useClass: SessionGuard },
         { provide: APP_INTERCEPTOR, useClass: TenantTransactionInterceptor },

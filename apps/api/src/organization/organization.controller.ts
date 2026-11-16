@@ -3,11 +3,12 @@ import type { FastifyReply } from 'fastify';
 import type { OrganizationDto } from '@sme/contracts';
 import { ValidationError } from '@sme/kernel';
 import { toOrganizationDto } from '@sme/foundation';
-import type { AuthenticatedSession, OrganizationService } from '@sme/foundation';
+import type { AuthenticatedSession, IdentityService, OrganizationService } from '@sme/foundation';
 import { CurrentAuth } from '../auth/current-auth.decorator.js';
 import { DATABASE } from '../database/database.service.js';
 import type { Database } from '../database/database.service.js';
 import { RequiresTenant } from '../tenancy/requires-tenant.decorator.js';
+import { IDENTITY_SERVICE } from '../identity/identity.tokens.js';
 import { ORGANIZATION_SERVICE } from './organization.tokens.js';
 
 /** `If-Match: "3"` (also `3` and `W/"3"`) → 3. */
@@ -45,11 +46,16 @@ export class OrganizationController {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     @Inject(ORGANIZATION_SERVICE) private readonly organizations: OrganizationService,
+    @Inject(IDENTITY_SERVICE) private readonly identity: IdentityService,
   ) {}
 
   @Get()
-  async get(@Res({ passthrough: true }) reply: FastifyReply): Promise<OrganizationDto> {
+  async get(
+    @CurrentAuth() auth: AuthenticatedSession,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<OrganizationDto> {
     const tx = this.db.tenantExecutor();
+    await this.identity.requirePermission(tx, auth.userId, 'org.view');
     const organization = await this.organizations.get(tx, tx.tenant.organizationId);
     void reply.header('etag', `"${organization.version}"`);
     return toOrganizationDto(organization);
@@ -65,6 +71,7 @@ export class OrganizationController {
   ): Promise<OrganizationDto> {
     const expectedVersion = parseIfMatch(ifMatch);
     const tx = this.db.tenantExecutor();
+    await this.identity.requirePermission(tx, auth.userId, 'org.update');
     const organization = await this.organizations.updateSettings(tx, {
       organizationId: tx.tenant.organizationId,
       expectedVersion,

@@ -40,7 +40,9 @@ Tier-1 = effect already applied in the originating transaction; event announces 
 |---|---|---|---|
 | OrganizationRegistered | foundation | orgId, ownerUserId, country, currency | seed defaults (settings, chart template, roles) |
 | OrganizationUpdated | foundation | changes: `{ setting: { from, to } }` for name, legalName, timezone, fiscalYearStartMonth (only what changed) | audit (P1-LN10), cache invalidation |
-| UserInvited / UserActivated | foundation | userId, roles | notification |
+| UserInvited | foundation | invitationId, email, roleIds, expiresAt (never the token) | notification (e-mail delivery, later node) |
+| UserActivated | foundation | membershipId, userId, invitationId (null for the first Owner) | audit (P1-LN10), welcome |
+| RoleChanged | foundation | change (`role_created`, `role_updated`, `permissions_changed`, `membership_roles_changed`), roleId, membershipId, added, removed | audit (P1-LN10), permission cache invalidation |
 | CustomerCreated / SupplierCreated / ProductCreated | foundation | id, name, type | search index, automation |
 | SaleCompleted | pos | saleId, branchId, lines[], payments[], totals, customerId? | dashboards, notifications, automation, anomaly checks, CRM activity |
 | SaleRefunded | pos | refundId, saleId, lines[], method, amount | dashboards, anomaly checks |

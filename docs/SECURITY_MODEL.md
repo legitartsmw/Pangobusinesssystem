@@ -25,6 +25,23 @@ As implemented (P1-LN04): every request with an active organisation runs in one 
 - **Approval hierarchies:** thresholds per action type and branch (e.g. adjustment value > MWK X requires Manager; > Y requires Owner). The requester can never approve their own request.
 - Enforced in application services (not just controllers) so jobs, imports and AI tools cannot bypass it. Every permission check has a test (permission matrix tests).
 
+### Permission catalogue and system roles (P1-LN05)
+Codes are `module.action[.detail]` in the global `permissions` table (read-only for the application). New features add codes in their own migration **and** must grant them to the system roles that need them (Owner does not receive new codes automatically).
+
+| Role | Permissions |
+|---|---|
+| Owner | every code in the catalogue |
+| Admin | everything except `org.update` |
+| Accountant | all `*.view` codes and `accounting.post` |
+| Sales | `org.view`, `customers.view`/`manage`, `products.view`, `inventory.view`, `sales.view`/`create` |
+| Cashier | `org.view`, `customers.view`, `products.view`, `sales.view`/`create`/`complete`, `pos.operate` |
+| Storekeeper | `org.view`, `products.view`, `inventory.view`/`adjust`, `purchasing.view` |
+| Procurement | `org.view`, `suppliers.view`/`manage`, `products.view`, `inventory.view`, `purchasing.view`/`create` |
+| HR | `org.view`, `users.view`, `hr.view`/`manage` |
+| Viewer | all `*.view` codes (no `users`, `roles` or `hr`) |
+
+Rules enforced in `IdentityService`: nobody can grant or remove a permission they do not hold; system roles are immutable (clone to customise); the organisation always keeps an active Owner; you cannot suspend yourself; role edits apply on the next request (permissions are read per request, no cache); a suspended membership holds no permissions and cannot switch in; invitations are single-use, expire after 7 days, are stored as hashes, fail uniformly, and are re-checked against the inviter's current rights when accepted. Scopes (`own`, `branch`) are stored but enforced in P1-LN06/P1-LN13.
+
 ## 5. Audit
 - `audit_events` append-only: actor type (user, system, automation, ai_approved), actor id, entity, action, before/after, request id, IP, user agent.
 - Ledger and stock tables carry `created_by`, `origin`, `request_id`; automation runs have `rule_run_id` and the authorising user/rule owner.

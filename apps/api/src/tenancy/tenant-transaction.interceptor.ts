@@ -8,7 +8,7 @@ import type { TenantContext } from '@sme/kernel';
 import '../auth/auth.types.js';
 import { DATABASE } from '../database/database.service.js';
 import type { Database } from '../database/database.service.js';
-import { REQUIRES_TENANT } from './requires-tenant.decorator.js';
+import { REQUIRES_TENANT, TENANTLESS } from './requires-tenant.decorator.js';
 
 /**
  * Wraps every authenticated request that has an active organisation in ONE tenant transaction
@@ -32,6 +32,12 @@ export class TenantTransactionInterceptor implements NestInterceptor {
       context.getHandler(),
       context.getClass(),
     ]);
+
+    const tenantless = this.reflector.getAllAndOverride<boolean | undefined>(TENANTLESS, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (tenantless) return next.handle();
 
     // Public routes have no session; tenant-less routes (login, logout, /me ...) need no tenant.
     if (!auth?.activeOrganizationId) {

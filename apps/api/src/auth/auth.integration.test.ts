@@ -514,7 +514,12 @@ describe.skipIf(!testDatabaseUrl)('authentication over HTTP', () => {
   describe('default-deny route inventory', () => {
     // Every route registered by the real application. A new public route must be added here on
     // purpose: this is the review gate for "reachable without signing in".
-    const EXPECTED_PUBLIC = ['GET /health', 'GET /ready', 'POST /api/v1/auth/login'];
+    const EXPECTED_PUBLIC = [
+      'GET /health',
+      'GET /ready',
+      'POST /api/v1/auth/login',
+      'POST /api/v1/invitations/accept-new',
+    ];
 
     it('lists the registered routes (sanity)', () => {
       const all = routes

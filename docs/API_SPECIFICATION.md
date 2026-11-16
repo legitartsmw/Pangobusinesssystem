@@ -97,6 +97,15 @@ Cookie session for the web app (CSRF-protected); `Authorization: Bearer sme_live
 - `POST /api/v1/auth/switch-organization` `{ organizationId }` selects the active organisation. Non-member or unknown → 404. Rotates the session cookie and CSRF token. Until memberships exist (P1-LN05) it denies everyone.
 - A session with no active organisation gets 403 on tenant endpoints.
 
+### Users, roles and invitations (P1-LN05)
+`id` in `/users` is the membership id. All tenant endpoints check a permission in the service (403 otherwise); other organisations' ids are 404.
+- `GET /users` (`users.view`), `POST /users` (`users.invite`; returns the one-time `token` because e-mail delivery is a later node), `PATCH /users/{id}` `{status}` (`users.update`), `PUT /users/{id}/roles` (`users.assign_roles`).
+- `GET /roles` (`roles.view`), `POST /roles`, `PATCH /roles/{id}`, `PUT /roles/{id}/permissions` (`roles.manage`), `GET /permissions` (`roles.view`).
+- `GET /invitations` (`users.view`), `DELETE /invitations/{id}` (`users.invite`).
+- `POST /invitations/accept-new` is public: `{token, password}` creates the account and membership; the organisation comes from the token. `POST /invitations/accept` `{token}` is for a signed-in user whose e-mail matches. Invalid, expired, used and revoked tokens give the same 404.
+- `GET /auth/organizations` lists the organisations the user can switch into.
+- `GET /organization` needs `org.view`; `PATCH /organization` needs `org.update`.
+
 ## 7. Authorisation
 
 Each endpoint declares a required permission code (e.g. `sales.complete`, `inventory.adjust.approve`). The check runs in the application layer, not only the controller, so background jobs and AI tools hit the same enforcement.

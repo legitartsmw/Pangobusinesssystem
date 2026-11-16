@@ -55,7 +55,7 @@ describe.skipIf(!testDatabaseUrl)('organisation data model against PostgreSQL', 
   });
   beforeEach(async () => {
     await rows(
-      'TRUNCATE outbox_events, outbox_sequences, login_attempts, sessions, users, organizations',
+      'TRUNCATE outbox_events, outbox_sequences, login_attempts, sessions, users, organizations CASCADE',
     );
   });
 

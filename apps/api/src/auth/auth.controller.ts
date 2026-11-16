@@ -6,6 +6,7 @@ import {
   SESSION_COOKIE_NAME,
   SwitchOrganizationRequest,
 } from '@sme/contracts';
+import type { UserOrganizationDto } from '@sme/contracts';
 import type { SessionInfo } from '@sme/contracts';
 import {
   NotFoundError,
@@ -13,12 +14,14 @@ import {
   UnauthenticatedError,
   ValidationError,
 } from '@sme/kernel';
+import { listUserOrganizations } from '@sme/foundation';
 import type { AuthService, AuthenticatedSession, IssuedSession } from '@sme/foundation';
 import type { Env } from '../config/env.js';
 import { DATABASE, ENV } from '../database/database.service.js';
 import type { Database } from '../database/database.service.js';
 import { ZodValidationPipe } from '../http/zod-validation.pipe.js';
 import { AUTH_SERVICE } from './auth.tokens.js';
+import { Tenantless } from '../tenancy/requires-tenant.decorator.js';
 import { CurrentAuth } from './current-auth.decorator.js';
 import { Public } from './public.decorator.js';
 
@@ -29,6 +32,7 @@ const clientInfo = (request: FastifyRequest) => ({
 });
 
 @Controller('api/v1/auth')
+@Tenantless()
 export class AuthController {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
@@ -154,6 +158,12 @@ export class AuthController {
       csrfToken: result.session.csrfToken,
       expiresAt: result.session.expiresAt.toISOString(),
     };
+  }
+
+  /** The organisations this user may switch into (for the organisation picker). */
+  @Get('organizations')
+  async organizations(@CurrentAuth() auth: AuthenticatedSession): Promise<UserOrganizationDto[]> {
+    return this.db.transaction((tx) => listUserOrganizations(tx, auth.userId));
   }
 
   @Get('me')

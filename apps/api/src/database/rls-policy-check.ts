@@ -10,6 +10,7 @@ export const GLOBAL_TABLES: Readonly<Record<string, string>> = {
   users: 'Identity is global; membership (P1-LN05) links a user to organisations.',
   sessions: 'Looked up by token hash before any organisation is known.',
   login_attempts: 'Throttling happens before authentication, so before a tenant exists.',
+  permissions: 'Permission catalogue: reference data, read-only for the application role.',
   currencies: 'Reference data, read-only for the application role.',
   countries: 'Reference data, read-only for the application role.',
   processed_events: 'Relay-only consumer bookkeeping; the application role has no access.',
