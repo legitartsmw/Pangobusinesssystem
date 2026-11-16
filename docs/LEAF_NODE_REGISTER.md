@@ -18,7 +18,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | Phase | Nodes | Status |
 |---|---|---|
 | 0 | 10 | 9 Implemented (documents), 1 Not started (review) |
-| 1 | 17 | 5 Tested (P1-LN00, P1-LN11, P1-LN12, P1-LN01, P1-LN03; awaiting review), 12 Not started |
+| 1 | 17 | 6 Tested (P1-LN00, P1-LN11, P1-LN12, P1-LN01, P1-LN03, P1-LN04; awaiting review), 11 Not started |
 | 2 | 38 | Not started |
 | 3 | 28 | Not started |
 | 4 | 13 | Not started |
@@ -48,7 +48,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | P1-LN12 | Outbox, idempotency and event primitives | Transactional outbox, relay, idempotency keys, processed events | P1-LN11 | TE |
 | P1-LN01 | Organisation data model | Organisations with currency, timezone, fiscal settings | P1-LN11 | TE |
 | P1-LN03 | Authentication foundation | Users, Argon2id, server sessions, login throttling, CSRF | P1-LN11 | TE |
-| P1-LN04 | Tenant isolation | Tenant context, RLS policies, CI policy check | P1-LN01, P1-LN03 | NS |
+| P1-LN04 | Tenant isolation | Tenant context, RLS policies, CI policy check | P1-LN01, P1-LN03 | TE |
 | P1-LN10 | Audit event recording | Append-only audit events from the application layer | P1-LN04 | NS |
 | P1-LN05 | Memberships and roles | Membership, system roles, permission catalogue | P1-LN04 | NS |
 | P1-LN06 | Permission enforcement | Permission guards, scopes, service-level checks, permission matrix tests | P1-LN05, P1-LN10 | NS |
@@ -186,6 +186,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | P1-LN12 | 2026-11-14 | d13e1db | Clean clone: `pnpm install --frozen-lockfile`, `format:check`, `lint`, `build`, `typecheck` green; `CI=true TEST_DATABASE_URL=… pnpm test` → 19 files, 211 tests passed (was 141); CI guard verified: outbox and idempotency integration files fail when `TEST_DATABASE_URL` is unset; `pnpm audit --prod` no known vulnerabilities; compiled worker (`node dist/worker.js`) run against a migrated database: event written by a separate process was delivered and SIGTERM exited 0 | pending review |
 | P1-LN01 | 2026-11-14 | 7070d44 | Clean clone: `pnpm install --frozen-lockfile`, `format:check`, `lint`, `build`, `typecheck` green; `CI=true TEST_DATABASE_URL=… pnpm test` → 23 files, 245 tests passed (was 211); CI guard verified (foundation integration file fails when `TEST_DATABASE_URL` is unset); `pnpm audit --prod` no known vulnerabilities | pending review |
 | P1-LN03 | 2026-11-15 | c37fda7 | Clean clone: `pnpm install --frozen-lockfile`, `format:check`, `lint`, `build`, `typecheck` green; `CI=true TEST_DATABASE_URL=… pnpm test` → 26 files, 292 tests passed (was 245); CI guard verified (auth integration file fails when `TEST_DATABASE_URL` is unset); `pnpm audit --prod` no known vulnerabilities; compiled server run against a migrated database: `/auth/me` 401 without cookie, `/health` 200, bad login uniform 401, login sets `HttpOnly; SameSite=Lax; Path=/` cookie, `/auth/me` 200 with cookie, logout without CSRF token 403, with token 204, `/auth/me` 401 afterwards | pending review |
+| P1-LN04 | 2026-11-16 | c085452 | Clean clone: `pnpm install --frozen-lockfile`, `format:check`, `lint`, `build`, `typecheck` green; `CI=true TEST_DATABASE_URL=… pnpm test` → 27 files, 305 tests passed (was 292); CI guard verified (tenant isolation file fails when `TEST_DATABASE_URL` is unset); `pnpm audit --prod` no known vulnerabilities; `pnpm db:migrate && pnpm db:check-rls` passes on a fresh database (10 tables) | pending review |
 
 ### P1-LN00 acceptance criteria → evidence
 | Criterion | Evidence |
@@ -237,6 +238,11 @@ Known limitations: nothing raises `reconciliation_issues` for dead letters yet (
 Criterion-by-criterion table: `docs/progress/P1-LN01-organisation-data-model.md`. In short: organisation created with MWK and `Africa/Blantyre`; invalid, unknown and inactive currencies rejected; stale `version` rejected and concurrent updates yield one winner; a new country and currency are added with data only; the grep guard `tools/tests/no-country-hardcoding.test.ts` finds no Malawi-specific literal in application code.
 
 Deviation: `GET/PATCH /organization` moved to P1-LN04 (needs tenant context; recorded on both cards). Known limitations: no RLS on `organizations` yet; fiscal-year start is freely changeable until accounting periods exist (Phase 2).
+
+### P1-LN04 acceptance criteria → evidence
+Criterion-by-criterion table: `docs/progress/P1-LN04-tenant-isolation.md`. In short: raw SQL as `app_user` shows zero cross-tenant reads or writes on every tenant table; no tenant set means no rows; organisation never read from headers or body; pooled connections do not leak context; non-member switch → 404; `PATCH /organization` needs `If-Match` (412 when stale); relay consumers run as `app_user` in the event's organisation; CI fails a tenant table without forced RLS.
+
+Carry-overs: memberships checker (P1-LN05), `PATCH /organization` permission (P1-LN06).
 
 ### P1-LN03 acceptance criteria → evidence
 Criterion-by-criterion table: `docs/progress/P1-LN03-authentication.md`. In short: login, logout, logout-everywhere and password change flows; expired (idle and absolute), revoked and disabled-user sessions rejected; missing CSRF token → 403; account and IP throttling → 429 with `Retry-After`; password change revokes every session and rotates the cookie; the route-inventory test shows only `GET /health`, `GET /ready` and `POST /api/v1/auth/login` are reachable without a session.

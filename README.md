@@ -40,7 +40,7 @@ TypeScript modular monolith (NestJS on Fastify) over a single PostgreSQL 16 data
 | [docs/DECISIONS/](docs/DECISIONS/) | Architecture Decision Records ADR-0001…0011 |
 
 ## Next step
-Open Phase 0 decisions are in `docs/DEVELOPMENT_ROADMAP.md` §6. Next leaf node: **P1-LN04: Tenant isolation (RLS and middleware)**.
+Open Phase 0 decisions are in `docs/DEVELOPMENT_ROADMAP.md` §6. Next leaf node: your choice, **P1-LN05 (memberships)** or **P1-LN15 (web shell)**.
 
 ## Working method
 Leaf-node development: smallest independently testable units, complete only with evidence (tests, acceptance criteria, review). See `docs/LEAF_NODE_REGISTER.md`.

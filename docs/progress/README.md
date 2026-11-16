@@ -9,7 +9,8 @@ One report per leaf node, written when the node reaches **Tested**. Each says wh
 | P1-LN12 | Outbox, idempotency, event primitives | Tested (awaiting review) | [P1-LN12](P1-LN12-outbox-idempotency.md) | d13e1db |
 | P1-LN01 | Organisation data model | Tested (awaiting review) | [P1-LN01](P1-LN01-organisation-data-model.md) | 7070d44 |
 | P1-LN03 | Authentication foundation | Tested (awaiting review) | [P1-LN03](P1-LN03-authentication.md) | c37fda7 |
+| P1-LN04 | Tenant isolation | Tested (awaiting review) | [P1-LN04](P1-LN04-tenant-isolation.md) | c085452 |
 
-**Phase 1 so far: 5 of 17 nodes tested. Next: P1-LN04 (tenant isolation).**
+**Phase 1 so far: 6 of 17 nodes tested. Next: your choice (P1-LN05 memberships or P1-LN15 web shell).**
 
 Report template for new nodes: Summary · What was built · Where it lives · Run and verify · Acceptance → evidence · Deviations · Known limitations · Carry-overs to later nodes · Next.
