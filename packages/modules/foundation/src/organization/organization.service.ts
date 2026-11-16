@@ -3,15 +3,9 @@ import {
   OrganizationSettingsPatch,
   type OrganizationUpdatedPayload,
 } from '@sme/contracts';
-import {
-  NotFoundError,
-  ValidationError,
-  VersionConflictError,
-  parseOrThrow,
-  uuidv7,
-} from '@sme/kernel';
+import { NotFoundError, ValidationError, VersionConflictError, parseOrThrow } from '@sme/kernel';
 import type { EventActor } from '@sme/contracts';
-import type { OutboxWriter, SqlExecutor } from '@sme/kernel';
+import type { OutboxWriter, TenantExecutor } from '@sme/kernel';
 import { diffSettings } from './organization.js';
 import type { Organization, SettingKey } from './organization.js';
 import type { OrganizationRepository } from './organization.repository.js';
@@ -34,15 +28,16 @@ export class OrganizationService {
   constructor(
     private readonly repository: OrganizationRepository,
     private readonly outbox: OutboxWriter,
-    private readonly newId: () => string = uuidv7,
   ) {}
 
   /**
-   * Creates an organisation. Country and currency must exist in the reference tables and be
+   * Creates the organisation whose id is `tx.tenant.organizationId`: creating an organisation is
+   * a tenant transaction for the organisation being created (generate the id first, then open
+   * `tenantTransaction` with it). Country and currency must exist in the reference tables and be
    * active; currency and time zone default from the country. Emits no event: registration
    * (P1-LN02) owns `OrganizationRegistered`.
    */
-  async create(tx: SqlExecutor, input: unknown): Promise<Organization> {
+  async create(tx: TenantExecutor, input: unknown): Promise<Organization> {
     const data = parseOrThrow(NewOrganization, input);
 
     const country = await this.repository.findCountry(tx, data.countryCode);
@@ -68,7 +63,7 @@ export class OrganizationService {
     }
 
     return this.repository.insert(tx, {
-      id: this.newId(),
+      id: tx.tenant.organizationId,
       name: data.name,
       legalName: data.legalName,
       countryCode: country.code,
@@ -78,7 +73,7 @@ export class OrganizationService {
     });
   }
 
-  async get(tx: SqlExecutor, organizationId: string): Promise<Organization> {
+  async get(tx: TenantExecutor, organizationId: string): Promise<Organization> {
     const organization = await this.repository.findById(tx, organizationId);
     if (!organization) throw new NotFoundError('The organization was not found.');
     return organization;
@@ -88,8 +83,12 @@ export class OrganizationService {
    * Changes the mutable settings with optimistic concurrency. A patch that changes nothing
    * returns the organisation untouched: no version bump and no event.
    */
-  async updateSettings(tx: SqlExecutor, command: UpdateSettingsCommand): Promise<Organization> {
+  async updateSettings(tx: TenantExecutor, command: UpdateSettingsCommand): Promise<Organization> {
     const patch = parseOrThrow(OrganizationSettingsPatch, command.patch);
+    // Another tenant's id is indistinguishable from a missing one (404, never 403).
+    if (command.organizationId !== tx.tenant.organizationId) {
+      throw new NotFoundError('The organization was not found.');
+    }
     const current = await this.get(tx, command.organizationId);
 
     if (current.version !== command.expectedVersion) throw new VersionConflictError();

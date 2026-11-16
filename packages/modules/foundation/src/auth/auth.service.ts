@@ -2,7 +2,8 @@ import type { AuthUser } from '@sme/contracts';
 import { ConflictError, ValidationError, systemClock, uuidv7 } from '@sme/kernel';
 import type { Clock, SqlExecutor } from '@sme/kernel';
 import type { AuthRepository, SessionRecord } from './auth.repository.js';
-import type { AuthAuditSink, PasswordHasher } from './ports.js';
+import { DENY_ALL_MEMBERSHIPS } from './ports.js';
+import type { AuthAuditSink, MembershipChecker, PasswordHasher } from './ports.js';
 import { checkPasswordPolicy } from './password-policy.js';
 import type { PasswordBreachChecker } from './password-policy.js';
 import { DEFAULT_THROTTLE_POLICY, evaluateThrottle } from './throttle.js';
@@ -67,6 +68,8 @@ export interface AuthServiceOptions {
   sessions?: SessionPolicy;
   newId?: () => string;
   newToken?: () => string;
+  /** Who may select which organisation. Defaults to nobody (memberships arrive in P1-LN05). */
+  memberships?: MembershipChecker;
 }
 
 /** Passwords longer than this are not even hashed: they cannot be valid and cost CPU. */
@@ -84,6 +87,7 @@ export class AuthService {
   private readonly sessions: SessionPolicy;
   private readonly newId: () => string;
   private readonly newToken: () => string;
+  private readonly memberships: MembershipChecker;
   private dummyHash: Promise<string> | undefined;
 
   constructor(
@@ -98,6 +102,7 @@ export class AuthService {
     this.sessions = options.sessions ?? DEFAULT_SESSION_POLICY;
     this.newId = options.newId ?? uuidv7;
     this.newToken = options.newToken ?? (() => generateToken());
+    this.memberships = options.memberships ?? DENY_ALL_MEMBERSHIPS;
   }
 
   /** Creates a user. Registration (P1-LN02) and tests call this; there is no public endpoint. */
@@ -273,6 +278,8 @@ export class AuthService {
       userId: string;
       currentPassword: string;
       newPassword: string;
+      /** Carried over to the fresh session so the user stays in the same organisation. */
+      activeOrganizationId?: string | null;
     } & ClientInfo,
   ): Promise<ChangePasswordResult> {
     const now = this.clock.now();
@@ -349,6 +356,57 @@ export class AuthService {
     return { ok: true, session };
   }
 
+  /**
+   * Selects the organisation the session acts in. The user must be a member (the id alone is
+   * never enough); the session token and CSRF token are rotated, so the old cookie dies.
+   */
+  async switchOrganization(
+    tx: SqlExecutor,
+    input: { userId: string; sessionId: string; organizationId: string } & ClientInfo,
+  ): Promise<{ ok: true; session: IssuedSession } | { ok: false; reason: 'not_a_member' }> {
+    if (!(await this.memberships.isMember(tx, input.userId, input.organizationId))) {
+      this.audit.record({
+        type: 'OrganizationSwitched',
+        userId: input.userId,
+        sessionId: input.sessionId,
+        ip: input.ip,
+        userAgent: input.userAgent,
+        reason: 'denied',
+      });
+      return { ok: false, reason: 'not_a_member' };
+    }
+    const now = this.clock.now();
+    const token = this.newToken();
+    const csrfToken = this.newToken();
+    const rotated = await this.repository.rotateSessionOrganization(tx, {
+      sessionId: input.sessionId,
+      organizationId: input.organizationId,
+      tokenHash: hashToken(token),
+      csrfToken,
+      now,
+      idleMs: this.sessions.idleMs,
+    });
+    if (!rotated) return { ok: false, reason: 'not_a_member' };
+    this.audit.record({
+      type: 'OrganizationSwitched',
+      userId: input.userId,
+      sessionId: input.sessionId,
+      ip: input.ip,
+      userAgent: input.userAgent,
+      reason: 'switched',
+    });
+    return {
+      ok: true,
+      session: {
+        sessionId: input.sessionId,
+        token,
+        csrfToken,
+        expiresAt: rotated.expiresAt,
+        absoluteExpiresAt: rotated.absoluteExpiresAt,
+      },
+    };
+  }
+
   /** Housekeeping for a scheduled job (not scheduled yet). */
   async purge(tx: SqlExecutor, attemptRetentionMs = 24 * 60 * 60_000) {
     const now = this.clock.now();
@@ -360,6 +418,7 @@ export class AuthService {
     userId: string,
     client: ClientInfo,
     now: Date,
+    activeOrganizationId: string | null = null,
   ): Promise<IssuedSession> {
     const token = this.newToken();
     const csrfToken = this.newToken();
@@ -378,6 +437,7 @@ export class AuthService {
       absoluteExpiresAt,
       ip: client.ip,
       userAgent: client.userAgent?.slice(0, 512) ?? null,
+      activeOrganizationId,
     });
     return { sessionId, token, csrfToken, expiresAt, absoluteExpiresAt };
   }

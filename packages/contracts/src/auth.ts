@@ -19,6 +19,9 @@ export const ChangePasswordRequest = z.strictObject({
 });
 export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequest>;
 
+export const SwitchOrganizationRequest = z.strictObject({ organizationId: z.uuid() });
+export type SwitchOrganizationRequest = z.infer<typeof SwitchOrganizationRequest>;
+
 export const AuthUser = z.object({ id: z.uuid(), email: z.string() });
 export type AuthUser = z.infer<typeof AuthUser>;
 

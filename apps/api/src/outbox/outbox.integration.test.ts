@@ -1,9 +1,11 @@
 import { EventEnvelope } from '@sme/contracts';
 import { OutboxWriter, SubscriberRegistry, createLogger, uuidv7 } from '@sme/kernel';
 import type { AppendEventInput, Logger } from '@sme/kernel';
+import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadEnv } from '../config/env.js';
 import { DatabaseService } from '../database/database.service.js';
+import { checkDatabaseRoles } from '../database/role-check.js';
 import { createFreshDatabase, testDatabaseUrl } from '../testing/database.testkit.js';
 import type { TestDatabase } from '../testing/database.testkit.js';
 import { listDeadLetters, outboxStats, requeueDeadLetters } from './dead-letters.js';
@@ -310,7 +312,17 @@ describe.skipIf(!testDatabaseUrl)('transactional outbox against PostgreSQL', () 
           await tx.query('INSERT INTO effects VALUES ($1, $2)', ['crashy', event.eventId]);
           if (first) {
             first = false;
-            await tx.query('SELECT pg_terminate_backend(pg_backend_pid())');
+            // Handlers run as the unprivileged app role, so the "crash" comes from outside:
+            // an administrator connection kills the backend serving this transaction.
+            const { rows } = await tx.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+            const admin = new pg.Client({ connectionString: database.url });
+            await admin.connect();
+            try {
+              await admin.query('SELECT pg_terminate_backend($1)', [rows[0]?.pid]);
+            } finally {
+              await admin.end();
+            }
+            await tx.query('SELECT 1'); // the connection is gone: this throws
           }
         },
       });
@@ -509,6 +521,60 @@ describe.skipIf(!testDatabaseUrl)('transactional outbox against PostgreSQL', () 
       const stats = await outboxStats(db.executor());
       expect(stats).toMatchObject({ pending: 1, delivered: 0, deadLetter: 0 });
       expect(stats.oldestPendingSeconds).toBeGreaterThanOrEqual(0);
+    });
+  });
+
+  describe('tenant isolation of consumers', () => {
+    it('runs each handler as app_user inside the event organisation, and blocks cross-tenant writes', async () => {
+      const otherOrg = uuidv7();
+      const observed: Array<{ role: string; org: string }> = [];
+      let crossTenantError = '';
+      const registry = new SubscriberRegistry();
+      registry.subscribe({
+        consumer: 'probe',
+        eventTypes: ['SaleCompleted'],
+        handler: async (_event, tx) => {
+          const row = (
+            await tx.query<{ role: string; org: string }>(
+              `SELECT current_user AS role, current_setting('app.org_id') AS org`,
+            )
+          ).rows[0];
+          if (row) observed.push(row);
+          await tx.query('SAVEPOINT probe_sp');
+          try {
+            await tx.query(
+              `INSERT INTO idempotency_keys (organization_id, key, endpoint, request_hash, response_status, response_body, expires_at)
+               VALUES ($1, $2, 'POST /x', 'h', 200, '{}', now())`,
+              [otherOrg, uuidv7()],
+            );
+          } catch (error) {
+            crossTenantError = (error as Error).message;
+            await tx.query('ROLLBACK TO SAVEPOINT probe_sp');
+          }
+        },
+      });
+      const written = await append(input());
+      await relayWith(registry).drainOnce();
+      expect((await status(written.eventId))?.last_error).toBeNull();
+      expect(observed).toEqual([{ role: 'app_user', org }]);
+      expect(crossTenantError).toMatch(/row-level security/);
+      expect(await status(written.eventId)).toMatchObject({ status: 'delivered' });
+    });
+  });
+
+  describe('database role check', () => {
+    it('flags a superuser login (warning when lenient, problem when strict) and a missing membership', async () => {
+      const lenient = await checkDatabaseRoles(db.executor(), {
+        strict: false,
+        mustBeMemberOf: ['app_user'],
+      });
+      expect(lenient.warnings.join(' ')).toMatch(/superuser|BYPASSRLS/);
+      expect(lenient.problems).toEqual([]);
+      const strict = await checkDatabaseRoles(db.executor(), {
+        strict: true,
+        mustBeMemberOf: ['app_user', 'outbox_relay'],
+      });
+      expect(strict.problems.join(' ')).toMatch(/superuser|BYPASSRLS/);
     });
   });
 });

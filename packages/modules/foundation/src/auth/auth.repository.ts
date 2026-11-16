@@ -30,6 +30,7 @@ export interface NewSession {
   absoluteExpiresAt: Date;
   ip: string | null;
   userAgent: string | null;
+  activeOrganizationId?: string | null;
 }
 
 interface UserRow {
@@ -130,8 +131,8 @@ export class AuthRepository {
     await tx.query(
       `INSERT INTO sessions
          (id, user_id, token_hash, csrf_token, created_at, last_seen_at, expires_at,
-          absolute_expires_at, ip, user_agent)
-       VALUES ($1, $2, $3, $4, $5, $5, $6, $7, $8, $9)`,
+          absolute_expires_at, ip, user_agent, active_org_id)
+       VALUES ($1, $2, $3, $4, $5, $5, $6, $7, $8, $9, $10)`,
       [
         session.id,
         session.userId,
@@ -142,6 +143,7 @@ export class AuthRepository {
         session.absoluteExpiresAt,
         session.ip,
         session.userAgent,
+        session.activeOrganizationId ?? null,
       ],
     );
   }
@@ -167,6 +169,42 @@ export class AuthRepository {
       session: toSession(row),
       user: { id: row.user_id, email: row.email, status: row.user_status },
     };
+  }
+
+  /**
+   * Selects the organisation of a session and rotates its token and CSRF token in one statement
+   * (privilege change: the old cookie stops working immediately). Returns the new expiry, or null
+   * if the session is no longer live.
+   */
+  async rotateSessionOrganization(
+    tx: SqlExecutor,
+    change: {
+      sessionId: string;
+      organizationId: string;
+      tokenHash: Buffer;
+      csrfToken: string;
+      now: Date;
+      idleMs: number;
+    },
+  ): Promise<{ expiresAt: Date; absoluteExpiresAt: Date } | null> {
+    const { rows } = await tx.query<{ expires_at: Date; absolute_expires_at: Date }>(
+      `UPDATE sessions
+          SET token_hash = $2, csrf_token = $3, active_org_id = $4, last_seen_at = $5,
+              expires_at = LEAST($5::timestamptz + ($6::bigint * interval '1 millisecond'),
+                                 absolute_expires_at)
+        WHERE id = $1 AND revoked_at IS NULL
+        RETURNING expires_at, absolute_expires_at`,
+      [
+        change.sessionId,
+        change.tokenHash,
+        change.csrfToken,
+        change.organizationId,
+        change.now,
+        change.idleMs,
+      ],
+    );
+    const row = rows[0];
+    return row ? { expiresAt: row.expires_at, absoluteExpiresAt: row.absolute_expires_at } : null;
   }
 
   async touchSession(tx: SqlExecutor, id: string, now: Date, expiresAt: Date): Promise<void> {

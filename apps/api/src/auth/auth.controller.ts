@@ -1,8 +1,18 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { ChangePasswordRequest, LoginRequest, SESSION_COOKIE_NAME } from '@sme/contracts';
+import {
+  ChangePasswordRequest,
+  LoginRequest,
+  SESSION_COOKIE_NAME,
+  SwitchOrganizationRequest,
+} from '@sme/contracts';
 import type { SessionInfo } from '@sme/contracts';
-import { RateLimitedError, UnauthenticatedError, ValidationError } from '@sme/kernel';
+import {
+  NotFoundError,
+  RateLimitedError,
+  UnauthenticatedError,
+  ValidationError,
+} from '@sme/kernel';
 import type { AuthService, AuthenticatedSession, IssuedSession } from '@sme/foundation';
 import type { Env } from '../config/env.js';
 import { DATABASE, ENV } from '../database/database.service.js';
@@ -91,6 +101,7 @@ export class AuthController {
         userId: auth.userId,
         currentPassword: body.currentPassword,
         newPassword: body.newPassword,
+        activeOrganizationId: auth.activeOrganizationId,
         ...clientInfo(request),
       }),
     );
@@ -108,7 +119,38 @@ export class AuthController {
     this.setSessionCookie(reply, result.session);
     return {
       user: { id: auth.userId, email: auth.email },
-      activeOrganizationId: null,
+      activeOrganizationId: auth.activeOrganizationId,
+      csrfToken: result.session.csrfToken,
+      expiresAt: result.session.expiresAt.toISOString(),
+    };
+  }
+
+  /**
+   * Selects the organisation this session acts in. The user must be a member; an organisation
+   * the user may not use is indistinguishable from one that does not exist (404). The session
+   * token and CSRF token are rotated, so the previous cookie stops working.
+   */
+  @Post('switch-organization')
+  @HttpCode(200)
+  async switchOrganization(
+    @Body(new ZodValidationPipe(SwitchOrganizationRequest)) body: SwitchOrganizationRequest,
+    @CurrentAuth() auth: AuthenticatedSession,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<SessionInfo> {
+    const result = await this.db.transaction((tx) =>
+      this.auth.switchOrganization(tx, {
+        userId: auth.userId,
+        sessionId: auth.sessionId,
+        organizationId: body.organizationId,
+        ...clientInfo(request),
+      }),
+    );
+    if (!result.ok) throw new NotFoundError('The organization was not found.');
+    this.setSessionCookie(reply, result.session);
+    return {
+      user: { id: auth.userId, email: auth.email },
+      activeOrganizationId: body.organizationId,
       csrfToken: result.session.csrfToken,
       expiresAt: result.session.expiresAt.toISOString(),
     };

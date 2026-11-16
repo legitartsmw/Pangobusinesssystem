@@ -57,6 +57,8 @@ const CLAIM_SQL = `
    FOR UPDATE OF e SKIP LOCKED`;
 
 const MAX_ERROR_LENGTH = 2000;
+const RELAY_ROLE = 'outbox_relay';
+const APP_ROLE = 'app_user';
 
 function toEnvelope(row: OutboxRow): EventEnvelope {
   return {
@@ -151,10 +153,34 @@ export class OutboxRelay {
     }
   }
 
+  /**
+   * Runs one consumer with exactly the privileges of a request for the event's organisation:
+   * application role + tenant settings, so row-level security confines it to that tenant. Both
+   * are SET LOCAL, so the enclosing savepoint rollback also restores the relay role on failure.
+   */
+  private async runAsTenant(
+    tx: SqlExecutor,
+    event: EventEnvelope,
+    handler: (event: EventEnvelope, tx: SqlExecutor) => Promise<void>,
+  ): Promise<void> {
+    await tx.query(
+      `SELECT set_config('app.org_id', $1, true), set_config('app.user_id', $2, true),
+              set_config('app.request_id', $3, true)`,
+      [event.organizationId, event.actor.id ?? '', event.requestId ?? ''],
+    );
+    await tx.query(`SET LOCAL ROLE ${APP_ROLE}`);
+    await handler(event, tx);
+    await tx.query(`SET LOCAL ROLE ${RELAY_ROLE}`);
+    await tx.query(`SELECT set_config('app.org_id', '', true)`);
+  }
+
   private async processNext(): Promise<boolean> {
     let deadLettered: { event: EventEnvelope; attempts: number; error: string } | undefined;
 
     const claimed = await this.db.transaction(async (tx) => {
+      // Bookkeeping (claim, delivery state, processed markers) runs as the narrowly scoped relay
+      // role; consumers switch to the application role for the event's own tenant below.
+      await tx.query(`SET LOCAL ROLE ${RELAY_ROLE}`);
       const { rows } = await tx.query<OutboxRow>(CLAIM_SQL);
       const row = rows[0];
       if (!row) return false;
@@ -169,7 +195,7 @@ export class OutboxRelay {
             [subscription.consumer, event.eventId],
           );
           // Already applied in an earlier delivery: skip, do not repeat the effect.
-          if (marker.rowCount !== 0) await subscription.handler(event, tx);
+          if (marker.rowCount !== 0) await this.runAsTenant(tx, event, subscription.handler);
           await tx.query('RELEASE SAVEPOINT consumer');
         } catch (error) {
           // Undo this consumer's partial effects and its marker only; others are unaffected.

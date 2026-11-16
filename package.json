@@ -19,6 +19,7 @@
     "db:down": "docker compose down",
     "dev": "pnpm -F @sme/contracts build && pnpm --parallel -F @sme/api -F @sme/web dev",
     "db:migrate": "pnpm -F @sme/api db:migrate",
+    "db:check-rls": "pnpm -F @sme/api db:check-rls",
     "worker": "pnpm -F @sme/api worker"
   },
   "devDependencies": {

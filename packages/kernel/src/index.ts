@@ -12,4 +12,5 @@ export * from './request-context.js';
 export * from './result.js';
 export * from './sql.js';
 export * from './subscribers.js';
+export * from './tenant.js';
 export * from './validation.js';

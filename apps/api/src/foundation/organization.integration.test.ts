@@ -20,11 +20,16 @@ describe.skipIf(!testDatabaseUrl)('organisation data model against PostgreSQL', 
   let db: DatabaseService;
   const service = new OrganizationService(new OrganizationRepository(), new OutboxWriter());
 
-  const create = (input: unknown = acme) => db.transaction((tx) => service.create(tx, input));
+  const asTenant = <T>(organizationId: string, fn: Parameters<typeof db.tenantTransaction<T>>[1]) =>
+    db.tenantTransaction({ organizationId, userId: actor.id, requestId: null }, fn);
+  // Creating an organisation is a tenant transaction for the organisation being created.
+  const create = (input: unknown = acme) => asTenant(uuidv7(), (tx) => service.create(tx, input));
   const update = (organizationId: string, expectedVersion: number, patch: unknown) =>
-    db.transaction((tx) =>
+    asTenant(organizationId, (tx) =>
       service.updateSettings(tx, { organizationId, expectedVersion, patch, actor }),
     );
+  const get = (organizationId: string) =>
+    asTenant(organizationId, (tx) => service.get(tx, organizationId));
   const rows = async <R extends object>(sql: string, values: unknown[] = []) =>
     (await db.executor().query<R>(sql, values)).rows;
   const events = () =>
@@ -121,7 +126,7 @@ describe.skipIf(!testDatabaseUrl)('organisation data model against PostgreSQL', 
         version: 1,
       });
       expect(org.id).toMatch(/^[0-9a-f-]{36}$/);
-      expect(await service.get(db.executor(), org.id)).toEqual(org);
+      expect(await get(org.id)).toEqual(org);
     });
 
     it('defaults currency and time zone from the country record', async () => {
@@ -209,7 +214,7 @@ describe.skipIf(!testDatabaseUrl)('organisation data model against PostgreSQL', 
       const error = await failureOf(update(org.id, 1, { name: 'Second' }));
       expect(error).toBeInstanceOf(VersionConflictError);
       expect((error as VersionConflictError).httpStatus).toBe(412);
-      expect((await service.get(db.executor(), org.id)).name).toBe('First');
+      expect((await get(org.id)).name).toBe('First');
       expect(await events()).toHaveLength(1);
     });
 
@@ -222,7 +227,7 @@ describe.skipIf(!testDatabaseUrl)('organisation data model against PostgreSQL', 
       expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
       const loser = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
       expect(loser.reason).toBeInstanceOf(VersionConflictError);
-      expect((await service.get(db.executor(), org.id)).version).toBe(2);
+      expect((await get(org.id)).version).toBe(2);
       expect(await events()).toHaveLength(1);
     });
 
@@ -239,13 +244,13 @@ describe.skipIf(!testDatabaseUrl)('organisation data model against PostgreSQL', 
       ]) {
         expect(await failureOf(update(org.id, 1, patch))).toBeInstanceOf(ValidationError);
       }
-      expect((await service.get(db.executor(), org.id)).version).toBe(1);
+      expect((await get(org.id)).version).toBe(1);
     });
 
     it('rolls the change and its event back together when the transaction fails', async () => {
       const org = await create();
       await failureOf(
-        db.transaction(async (tx) => {
+        asTenant(org.id, async (tx) => {
           await service.updateSettings(tx, {
             organizationId: org.id,
             expectedVersion: 1,
@@ -255,7 +260,7 @@ describe.skipIf(!testDatabaseUrl)('organisation data model against PostgreSQL', 
           throw new Error('later step failed');
         }),
       );
-      expect((await service.get(db.executor(), org.id)).name).toBe('Acme Traders');
+      expect((await get(org.id)).name).toBe('Acme Traders');
       expect(await events()).toHaveLength(0);
     });
   });

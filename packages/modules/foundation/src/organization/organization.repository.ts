@@ -1,4 +1,4 @@
-import type { SqlExecutor } from '@sme/kernel';
+import type { TenantExecutor } from '@sme/kernel';
 import type { Country, Currency, Organization, SettingKey } from './organization.js';
 
 interface OrganizationRow {
@@ -41,10 +41,14 @@ const SETTING_COLUMNS: Record<SettingKey, string> = {
   fiscalYearStartMonth: 'fiscal_year_start_month',
 };
 
-/** SQL for the foundation module's own tables; stateless, runs in the caller's transaction. */
+/**
+ * SQL for the foundation module's own tables; stateless, runs in the caller's tenant
+ * transaction. Methods take a TenantExecutor, so calling them without tenant context does not
+ * compile, and row-level security confines every statement to that tenant.
+ */
 export class OrganizationRepository {
   async insert(
-    tx: SqlExecutor,
+    tx: TenantExecutor,
     organization: Pick<
       Organization,
       | 'id'
@@ -74,7 +78,7 @@ export class OrganizationRepository {
     return toOrganization(rows[0] as OrganizationRow);
   }
 
-  async findById(tx: SqlExecutor, id: string): Promise<Organization | null> {
+  async findById(tx: TenantExecutor, id: string): Promise<Organization | null> {
     const { rows } = await tx.query<OrganizationRow>(
       `SELECT ${COLUMNS} FROM organizations WHERE id = $1`,
       [id],
@@ -87,7 +91,7 @@ export class OrganizationRepository {
    * `expectedVersion`. Returns null when it is not (someone else changed the row first).
    */
   async updateSettings(
-    tx: SqlExecutor,
+    tx: TenantExecutor,
     id: string,
     expectedVersion: number,
     values: Partial<Record<SettingKey, string | number>>,
@@ -107,7 +111,7 @@ export class OrganizationRepository {
     return rows[0] ? toOrganization(rows[0]) : null;
   }
 
-  async findCurrency(tx: SqlExecutor, code: string): Promise<Currency | null> {
+  async findCurrency(tx: TenantExecutor, code: string): Promise<Currency | null> {
     const { rows } = await tx.query<{
       code: string;
       name: string;
@@ -125,7 +129,7 @@ export class OrganizationRepository {
       : null;
   }
 
-  async findCountry(tx: SqlExecutor, code: string): Promise<Country | null> {
+  async findCountry(tx: TenantExecutor, code: string): Promise<Country | null> {
     const { rows } = await tx.query<{
       code: string;
       name: string;

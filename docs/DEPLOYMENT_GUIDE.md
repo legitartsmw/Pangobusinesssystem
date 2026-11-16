@@ -28,6 +28,13 @@ Run once per environment, as an administrator, after the first `pnpm db:migrate`
 CREATE ROLE sme_app LOGIN PASSWORD '<from the secret store>';
 GRANT app_user TO sme_app;
 ```
+For the worker use a separate login that is a member of both roles (`outbox_relay` is created by migration 0005 and is NOLOGIN):
+```sql
+CREATE ROLE sme_worker LOGIN PASSWORD '<from the secret store>';
+GRANT app_user, outbox_relay TO sme_worker;
+```
+The migrator login must be a superuser or have BYPASSRLS, because forced RLS also binds table owners. In production the API and worker refuse to start if their login is a superuser or BYPASSRLS. After migrating, run `pnpm db:check-rls`.
+
 `DATABASE_URL` uses `sme_app`; `DATABASE_MIGRATOR_URL` uses a separate privileged login that owns the schema. The application login must never be a superuser or have BYPASSRLS (ADR-0003).
 
 ## 4. Release process

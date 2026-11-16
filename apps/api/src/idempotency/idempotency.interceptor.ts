@@ -4,8 +4,9 @@ import { Reflector } from '@nestjs/core';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Observable, from, lastValueFrom } from 'rxjs';
 import { IDEMPOTENCY_KEY_HEADER } from '@sme/contracts';
-import { ConflictError, ValidationError, requestFingerprint } from '@sme/kernel';
+import { ConflictError, ValidationError, getRequestContext, requestFingerprint } from '@sme/kernel';
 import type { IdempotencyScope, IdempotencyStore } from '@sme/kernel';
+import '../auth/auth.types.js';
 import { DATABASE } from '../database/database.service.js';
 import type { Database } from '../database/database.service.js';
 import {
@@ -92,13 +93,15 @@ export class IdempotencyInterceptor implements NestInterceptor {
       (request.method === 'POST' ? 201 : 200);
 
     return from(
-      this.execute(scope, hash, successStatus, next).then((outcome) => {
-        if (outcome.replayed) {
-          void reply.status(outcome.status);
-          void reply.header(REPLAY_HEADER, 'true');
-        }
-        return outcome.body;
-      }),
+      this.execute(scope, hash, successStatus, next, request.auth?.userId ?? null).then(
+        (outcome) => {
+          if (outcome.replayed) {
+            void reply.status(outcome.status);
+            void reply.header(REPLAY_HEADER, 'true');
+          }
+          return outcome.body;
+        },
+      ),
     );
   }
 
@@ -107,9 +110,18 @@ export class IdempotencyInterceptor implements NestInterceptor {
     hash: string,
     successStatus: number,
     next: CallHandler,
+    userId: string | null,
   ): Promise<Outcome> {
+    // Keys are tenant data (row-level security): the transaction acts for the key's organisation,
+    // which is the session's active organisation, or the public scope for unauthenticated routes.
+    // For authenticated requests the per-request tenant transaction is already open and joined.
+    const tenant = {
+      organizationId: scope.organizationId,
+      userId,
+      requestId: getRequestContext()?.requestId ?? null,
+    };
     try {
-      return await this.db.transaction(async (tx) => {
+      return await this.db.tenantTransaction(tenant, async (tx) => {
         // Bound how long a duplicate waits for the original; reset before business code runs.
         await tx.query(`SET LOCAL lock_timeout = '${Math.trunc(this.lockWaitMs)}ms'`);
         const owned = await this.store.begin(tx, scope, hash);

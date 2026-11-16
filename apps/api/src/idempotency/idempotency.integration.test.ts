@@ -32,11 +32,11 @@ class OrdersController {
 
   private async place(item: string, delayMs = 0) {
     executions += 1;
-    const tx = this.db.executor();
+    const tx = this.db.tenantExecutor();
     const orderId = uuidv7();
     await tx.query('INSERT INTO orders (id, item) VALUES ($1, $2)', [orderId, item]);
     await this.outbox.append(tx, {
-      organizationId: PUBLIC_IDEMPOTENCY_SCOPE,
+      organizationId: tx.tenant.organizationId,
       type: 'OrderPlaced',
       aggregate: { type: 'Order', id: orderId },
       payload: { item },

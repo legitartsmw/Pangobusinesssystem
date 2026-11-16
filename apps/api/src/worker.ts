@@ -2,6 +2,7 @@ import { SubscriberRegistry, createLogger } from '@sme/kernel';
 import { EnvValidationError, loadEnv } from './config/env.js';
 import type { Env } from './config/env.js';
 import { DatabaseService } from './database/database.service.js';
+import { checkDatabaseRoles } from './database/role-check.js';
 import { OutboxRelay } from './outbox/outbox-relay.js';
 import { registerSubscribers } from './outbox/subscribers.js';
 
@@ -21,6 +22,17 @@ async function main(): Promise<void> {
 
   const logger = createLogger({ level: env.LOG_LEVEL, bindings: { process: 'worker' } });
   const db = new DatabaseService(env);
+  const roles = await checkDatabaseRoles(db.executor(), {
+    strict: env.NODE_ENV === 'production',
+    mustBeMemberOf: ['app_user', 'outbox_relay'],
+  });
+  for (const warning of roles.warnings) logger.warn(warning);
+  if (roles.problems.length > 0) {
+    for (const problem of roles.problems) logger.error(problem);
+    await db.onModuleDestroy();
+    process.exit(1);
+  }
+
   const registry = new SubscriberRegistry();
   registerSubscribers(registry);
 

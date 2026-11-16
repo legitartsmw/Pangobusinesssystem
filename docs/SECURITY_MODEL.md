@@ -17,6 +17,8 @@ Implemented in P1-LN03 (details in `API_SPECIFICATION.md` §6):
 ## 3. Multi-tenancy (ADR-0003)
 Authoritative isolation is PostgreSQL RLS (forced) keyed by `app.org_id`, set per transaction from the authenticated session. Application-layer tenant context and composite FKs add independent layers. Cross-tenant requests behave as `404`, not `403`.
 
+As implemented (P1-LN04): every request with an active organisation runs in one tenant transaction (`SET LOCAL ROLE app_user` + `app.org_id`/`app.user_id`/`app.request_id`); the organisation comes only from the server-side session and changes only through `POST /api/v1/auth/switch-organization`, which requires membership and rotates the session and CSRF tokens. No tenant set means zero rows visible. The API login is refused in production if it is a superuser or BYPASSRLS. CI runs `pnpm db:check-rls` and the isolation suite, which fails when a tenant table has no isolation test.
+
 ## 4. Authorisation
 - **RBAC with permission codes.** Roles are bundles of permissions per organisation. System roles (Owner, Admin, Accountant, Sales, Cashier, Storekeeper, Procurement, HR, Viewer) are seeded and cloneable.
 - **Scope:** permissions are granted with a scope — `own`, `branch`, or `organization`. Membership has branch assignments.

@@ -91,6 +91,12 @@ Cookie session for the web app (CSRF-protected); `Authorization: Bearer sme_live
 - **Throttling:** 5 failed attempts per account or 20 per IP within 15 minutes block further attempts (even with the right password) until enough failures age out. Unknown accounts are throttled identically. Blocked attempts are not recorded, so hammering cannot extend a block.
 - **Password policy:** 12–128 characters, not built from the e-mail address, not a single repeated character, not in the breached/common list (pluggable hook).
 
+### Current organisation (P1-LN04)
+- `GET /api/v1/organization` returns the session's active organisation with `ETag: "<version>"`. There is no id in the URL; client-supplied organisation headers or body fields are ignored.
+- `PATCH /api/v1/organization` requires `If-Match` (missing → 400 `if_match_required`, malformed → `if_match_invalid`, stale → 412) and CSRF. Emits `OrganizationUpdated`. (An RBAC permission is added in P1-LN06.)
+- `POST /api/v1/auth/switch-organization` `{ organizationId }` selects the active organisation. Non-member or unknown → 404. Rotates the session cookie and CSRF token. Until memberships exist (P1-LN05) it denies everyone.
+- A session with no active organisation gets 403 on tenant endpoints.
+
 ## 7. Authorisation
 
 Each endpoint declares a required permission code (e.g. `sales.complete`, `inventory.adjust.approve`). The check runs in the application layer, not only the controller, so background jobs and AI tools hit the same enforcement.

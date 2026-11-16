@@ -1,7 +1,14 @@
 import { Module } from '@nestjs/common';
 import type { DynamicModule, Type } from '@nestjs/common';
-import { APP_FILTER, APP_GUARD } from '@nestjs/core';
-import { AuthRepository, AuthService, CommonPasswordChecker } from '@sme/foundation';
+import type { FastifyRequest } from 'fastify';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import {
+  AuthRepository,
+  AuthService,
+  CommonPasswordChecker,
+  OrganizationRepository,
+  OrganizationService,
+} from '@sme/foundation';
 import type { AuthServiceOptions } from '@sme/foundation';
 import { IdempotencyStore, OutboxWriter } from '@sme/kernel';
 import type { Logger } from '@sme/kernel';
@@ -22,6 +29,10 @@ import { AuthController } from './auth/auth.controller.js';
 import { AUTH_SERVICE, PASSWORD_HASHER } from './auth/auth.tokens.js';
 import { LogAuthAuditSink } from './auth/log-audit-sink.js';
 import { SessionGuard } from './auth/session.guard.js';
+import { OrganizationController } from './organization/organization.controller.js';
+import { ORGANIZATION_SERVICE } from './organization/organization.tokens.js';
+import { TenantTransactionInterceptor } from './tenancy/tenant-transaction.interceptor.js';
+import './auth/auth.types.js';
 import { HealthController } from './health/health.controller.js';
 import { AllExceptionsFilter } from './http/all-exceptions.filter.js';
 import { LOGGER } from './logging/logger.token.js';
@@ -43,7 +54,12 @@ export class AppModule {
   static register(env: Env, options: AppModuleOptions): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, ...(options.extraControllers ?? [])],
+      controllers: [
+        HealthController,
+        AuthController,
+        OrganizationController,
+        ...(options.extraControllers ?? []),
+      ],
       providers: [
         { provide: ENV, useValue: env },
         { provide: LOGGER, useValue: options.logger },
@@ -52,7 +68,11 @@ export class AppModule {
         { provide: IDEMPOTENCY_STORE, useValue: new IdempotencyStore() },
         {
           provide: IDEMPOTENCY_SCOPE,
-          useValue: options.idempotencyScope ?? (() => PUBLIC_IDEMPOTENCY_SCOPE),
+          useValue:
+            options.idempotencyScope ??
+            (((request: FastifyRequest) =>
+              request.auth?.activeOrganizationId ??
+              PUBLIC_IDEMPOTENCY_SCOPE) as IdempotencyScopeResolver),
         },
         {
           provide: IDEMPOTENCY_LOCK_WAIT_MS,
@@ -79,7 +99,12 @@ export class AppModule {
               },
             ),
         },
+        {
+          provide: ORGANIZATION_SERVICE,
+          useValue: new OrganizationService(new OrganizationRepository(), new OutboxWriter()),
+        },
         { provide: APP_GUARD, useClass: SessionGuard },
+        { provide: APP_INTERCEPTOR, useClass: TenantTransactionInterceptor },
         { provide: APP_FILTER, useClass: AllExceptionsFilter },
       ],
     };
