@@ -1,11 +1,6 @@
 # Render Blueprint for the API (the web app deploys to Netlify, see netlify.toml).
-# Review before use: set the two sync:false values in the dashboard, then follow
-# docs/DEPLOYMENT_GUIDE.md ("Deploying the API on Render") for the one-time database role setup.
-databases:
-  - name: sme-db
-    plan: basic-256mb
-    postgresMajorVersion: "16"
-
+# The database is a separate Supabase project (project ref argyamwhcdarognwjesr, eu-west-2).
+# Set the three sync:false values in the dashboard, then follow docs/DEPLOYMENT_GUIDE.md.
 services:
   - type: web
     name: sme-api
@@ -17,20 +12,18 @@ services:
     healthCheckPath: /ready
     envVars:
       - key: NODE_VERSION
-        value: "22"
+        value: '22'
       - key: NODE_ENV
         value: production
       - key: HOST
         value: 0.0.0.0
       - key: COOKIE_SECURE
-        value: "true"
+        value: 'true'
       - key: TRUST_PROXY
-        value: "true"
+        value: 'true'
       - key: DATABASE_URL # the application login (member of app_user, not a superuser)
         sync: false
-      - key: DATABASE_MIGRATOR_URL # the privileged login that runs migrations
-        fromDatabase:
-          name: sme-db
-          property: connectionString
+      - key: DATABASE_MIGRATOR_URL # Supabase `postgres` login (session pooler, port 5432); runs migrations
+        sync: false
       - key: APP_ORIGINS # the Netlify site URL, e.g. https://your-site.netlify.app
         sync: false
