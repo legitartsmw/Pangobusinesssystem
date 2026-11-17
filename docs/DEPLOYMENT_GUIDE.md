@@ -71,3 +71,17 @@ TEST_DATABASE_URL=postgres://sme:sme@localhost:5432/sme_dev pnpm test
 
 ## Hosting the web app on Netlify (P1-LN15)
 `netlify.toml` builds `apps/web` and proxies `/api/*` to the API host so the session cookie is first-party. Replace `API_HOST` in the redirect with the deployed API's host, and set the API's `APP_ORIGINS` to the Netlify site URL and `COOKIE_SECURE=true`, `TRUST_PROXY=true`. The API needs Node 22 and PostgreSQL 16 with the login roles described above.
+
+## Deploying the API on Render
+`render.yaml` defines a Postgres 16 database and the API web service (build, migrate before each deploy, health check on `/ready`).
+
+One-time database setup (run once as the database owner, after the first deploy has applied migrations):
+```sql
+CREATE ROLE sme_app LOGIN PASSWORD '<generate a long random value>';
+GRANT app_user TO sme_app;
+```
+Set `DATABASE_URL` to the `sme_app` connection string (same host and database) and redeploy. In production the API refuses to start if its login is a superuser or BYPASSRLS.
+
+**Verify before trusting it:** run `SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user;` as the migrator login. Migration 0006's lookup functions rely on the migrator being a superuser or BYPASSRLS (see ADR-0003). If Render's database owner is neither, organisation switching returns 404 for everyone; tell me and the functions will be reworked to use explicit policies instead.
+
+Then put the API's address into the `/api/*` redirect in `netlify.toml`, set `APP_ORIGINS` to the Netlify URL, and deploy the web app.

@@ -1,0 +1,36 @@
+# Render Blueprint for the API (the web app deploys to Netlify, see netlify.toml).
+# Review before use: set the two sync:false values in the dashboard, then follow
+# docs/DEPLOYMENT_GUIDE.md ("Deploying the API on Render") for the one-time database role setup.
+databases:
+  - name: sme-db
+    plan: basic-256mb
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: sme-api
+    runtime: node
+    plan: starter
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
+    preDeployCommand: pnpm db:migrate
+    startCommand: node apps/api/dist/main.js
+    healthCheckPath: /ready
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: TRUST_PROXY
+        value: "true"
+      - key: DATABASE_URL # the application login (member of app_user, not a superuser)
+        sync: false
+      - key: DATABASE_MIGRATOR_URL # the privileged login that runs migrations
+        fromDatabase:
+          name: sme-db
+          property: connectionString
+      - key: APP_ORIGINS # the Netlify site URL, e.g. https://your-site.netlify.app
+        sync: false
