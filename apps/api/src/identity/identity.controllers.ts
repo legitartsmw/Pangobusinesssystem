@@ -120,6 +120,13 @@ export class RolesController extends IdentityControllerBase {
 @Controller('api/v1/permissions')
 @RequiresTenant()
 export class PermissionsController extends IdentityControllerBase {
+  /** The signed-in user's own permission codes here, so the UI can show only what they can use. */
+  @Get('mine')
+  async mine(@CurrentAuth() auth: AuthenticatedSession): Promise<string[]> {
+    const tx = this.db.tenantExecutor();
+    return [...(await this.identity.permissionsOf(tx, auth.userId))].sort();
+  }
+
   @Get()
   async catalogue(@CurrentAuth() auth: AuthenticatedSession): Promise<PermissionDto[]> {
     const tx = this.db.tenantExecutor();

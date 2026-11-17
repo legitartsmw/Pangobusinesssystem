@@ -18,7 +18,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | Phase | Nodes | Status |
 |---|---|---|
 | 0 | 10 | 9 Implemented (documents), 1 Not started (review) |
-| 1 | 17 | 8 Tested (P1-LN00, P1-LN11, P1-LN12, P1-LN01, P1-LN03, P1-LN04, P1-LN05, P1-LN02; awaiting review), 9 Not started |
+| 1 | 17 | 8 Tested (P1-LN00, P1-LN11, P1-LN12, P1-LN01, P1-LN03, P1-LN04, P1-LN05, P1-LN02; awaiting review), 1 Implemented (P1-LN15), 8 Not started |
 | 2 | 38 | Not started |
 | 3 | 28 | Not started |
 | 4 | 13 | Not started |
@@ -58,7 +58,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | P1-LN07 | Customers | Parties and customer records, API, events | P1-LN06, P1-LN10, P1-LN12 | NS |
 | P1-LN08 | Suppliers | Supplier records sharing party model | P1-LN07 | NS |
 | P1-LN09 | Product catalogue and units | Products, categories, units, conversions, barcodes | P1-LN06, P1-LN10, P1-LN12 | NS |
-| P1-LN15 | Web shell and authentication UI | PWA shell, login, org switcher, permission-gated navigation | P1-LN02, P1-LN03, P1-LN06 | NS |
+| P1-LN15 | Web shell and authentication UI | PWA shell, login, org switcher, permission-gated navigation | P1-LN02, P1-LN03, P1-LN06 | IM |
 | P1-LN16 | Phase 1 acceptance suite | Tenant isolation, permission and validation suites across all Phase 1 APIs | P1-LN07, P1-LN08, P1-LN09, P1-LN13, P1-LN14, P1-LN15 | NS |
 
 ## Phase 2: Core commercial operations
@@ -189,6 +189,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | P1-LN04 | 2026-11-16 | c085452 | Clean clone: `pnpm install --frozen-lockfile`, `format:check`, `lint`, `build`, `typecheck` green; `CI=true TEST_DATABASE_URL=… pnpm test` → 27 files, 305 tests passed (was 292); CI guard verified (tenant isolation file fails when `TEST_DATABASE_URL` is unset); `pnpm audit --prod` no known vulnerabilities; `pnpm db:migrate && pnpm db:check-rls` passes on a fresh database (10 tables) | pending review |
 | P1-LN05 | 2026-11-16 | 8cba044 | Clean clone: `pnpm install --frozen-lockfile`, `format:check`, `lint`, `build`, `typecheck` green; `CI=true TEST_DATABASE_URL=… pnpm test` → 28 files, 321 tests passed (was 305); CI guard verified (identity file fails when `TEST_DATABASE_URL` is unset); `pnpm audit --prod` no known vulnerabilities; `pnpm db:migrate && pnpm db:check-rls` passes on a fresh database (16 tables) | pending review |
 | P1-LN02 | 2026-11-17 | see git log | `format:check`, `lint`, `build` green; 29 files, 328 tests passed (was 321). Registration tests: exact rows, owner sign-in sees only own org with MWK/Africa/Blantyre, same-key replay, enumeration-safe answer, nothing left on failure, two-tenant isolation, rate limit. Deviations: no e-mail verification (no mail system), no head-office branch or sequences yet | pending review |
+| P1-LN15 | 2026-11-17 | see git log | Real-browser journey `node tools/e2e/journey.mjs` against API + Postgres (non-superuser login): register → sign in → MWK dashboard → invite → accept in second browser → Viewer sees no People/Roles menus → sign out holds after reload → owner suspends viewer: all PASS. Gaps vs card: not run in CI; no Lighthouse run; no branch/customer steps (nodes not built); P1-LN06 guards not built (menus gate on `/permissions/mine`; the API enforces); minimal hash router and fetch client instead of router + TanStack Query (add when list screens grow); icon is SVG only | status Implemented, not Tested |
 
 ### P1-LN00 acceptance criteria → evidence
 | Criterion | Evidence |

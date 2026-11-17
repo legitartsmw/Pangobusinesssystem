@@ -68,3 +68,6 @@ pnpm dev                         # api on :3000, web on :5173
 TEST_DATABASE_URL=postgres://sme:sme@localhost:5432/sme_dev pnpm test
 ```
 `pnpm db:migrate` applies `db/migrations` using `DATABASE_MIGRATOR_URL` (set in `.env`). Seed data arrives with P1-LN01.
+
+## Hosting the web app on Netlify (P1-LN15)
+`netlify.toml` builds `apps/web` and proxies `/api/*` to the API host so the session cookie is first-party. Replace `API_HOST` in the redirect with the deployed API's host, and set the API's `APP_ORIGINS` to the Netlify site URL and `COOKIE_SECURE=true`, `TRUST_PROXY=true`. The API needs Node 22 and PostgreSQL 16 with the login roles described above.

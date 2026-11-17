@@ -1,0 +1,260 @@
+:root {
+  --bg: #f6f7f9;
+  --fg: #14181f;
+  --muted: #5b6472;
+  --card: #fff;
+  --line: #d9dde3;
+  --brand: #0b6b4f;
+  --brand-fg: #fff;
+  --err: #b3261e;
+  --ok: #0b6b4f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #10141a;
+    --fg: #e8ebf0;
+    --muted: #9aa4b2;
+    --card: #171c24;
+    --line: #2b323d;
+    --brand: #3fb68b;
+    --brand-fg: #06281d;
+    --err: #ff8a80;
+    --ok: #6fd6ae;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+a {
+  color: var(--brand);
+}
+h1 {
+  font-size: 1.5rem;
+  margin: 0.2rem 0 1rem;
+}
+h2 {
+  font-size: 1.15rem;
+  margin-top: 2rem;
+}
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 1.25rem;
+  margin: 1rem auto;
+  max-width: 34rem;
+}
+.narrow {
+  max-width: 26rem;
+}
+.field {
+  margin-bottom: 1rem;
+}
+label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+input[type='text'],
+input[type='email'],
+input[type='password'],
+input:not([type]),
+select {
+  width: 100%;
+  padding: 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+input[type='checkbox'] {
+  margin-right: 0.4rem;
+}
+button {
+  padding: 0.65rem 1rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--brand);
+  color: var(--brand-fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 44px;
+}
+button:disabled {
+  opacity: 0.6;
+}
+button.link {
+  background: none;
+  color: var(--brand);
+  padding: 0.3rem 0.5rem;
+  min-height: 0;
+  text-decoration: underline;
+  font-weight: 500;
+}
+:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+.hint {
+  color: var(--muted);
+}
+.error {
+  color: var(--err);
+}
+small {
+  display: block;
+  margin-top: 0.25rem;
+}
+.notice {
+  padding: 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+.notice.error {
+  color: var(--err);
+  border-color: var(--err);
+}
+.notice.ok {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+.bar {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.6rem 1rem;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.bar select {
+  width: auto;
+}
+.spacer {
+  flex: 1;
+}
+.who {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.nav {
+  display: flex;
+  gap: 1rem;
+  padding: 0.5rem 1rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+}
+.nav a {
+  padding: 0.4rem 0;
+  text-decoration: none;
+  color: var(--muted);
+}
+.nav a[aria-current='page'] {
+  color: var(--fg);
+  border-bottom: 2px solid var(--brand);
+  font-weight: 600;
+}
+.content {
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+.table-wrap {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  text-align: left;
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.checks {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.6rem;
+  margin: 0 0 1rem;
+}
+.checks label {
+  font-weight: 400;
+  display: block;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.chip,
+.badge {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.05rem 0.55rem;
+  font-size: 0.8rem;
+}
+details {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.5rem;
+  background: var(--card);
+}
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+}
+.facts dt {
+  color: var(--muted);
+}
+.facts dd {
+  margin: 0;
+}
+.list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.list button {
+  width: 100%;
+  text-align: left;
+}
+.wrap {
+  overflow-wrap: anywhere;
+}
+.skip {
+  position: absolute;
+  left: -999px;
+}
+.skip:focus {
+  left: 0.5rem;
+  top: 0.5rem;
+  background: var(--card);
+  padding: 0.5rem;
+  z-index: 5;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.actions button {
+  white-space: nowrap;
+}

@@ -1,0 +1,28 @@
+# Static web app only. The API and database run elsewhere (needs Node + PostgreSQL).
+# Browsers call same-origin /api/*, which Netlify proxies to the API host, so the HttpOnly
+# session cookie stays first-party. Replace API_HOST before deploying (see docs/DEPLOYMENT_GUIDE.md).
+[build]
+  command = "pnpm install --frozen-lockfile && pnpm -F @sme/web build"
+  publish = "apps/web/dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[[redirects]]
+  from = "/api/*"
+  to = "https://API_HOST/api/:splat"
+  status = 200
+  force = true
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "same-origin"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"

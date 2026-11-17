@@ -1,0 +1,337 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { InviteUserRequest, NewRole } from '@sme/contracts';
+import type {
+  CreatedInvitationDto,
+  MemberDto,
+  OrganizationDto,
+  PermissionDto,
+  RoleDto,
+} from '@sme/contracts';
+import { api } from './api';
+import { useSession } from './session';
+import { Field, Form, Notice, apiErrors, zodErrors } from './ui';
+import type { FieldErrors } from './ui';
+
+function useLoad<T>(path: string, enabled = true) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState('');
+  const reload = useCallback(async () => {
+    try {
+      setData(await api<T>('GET', path));
+      setError('');
+    } catch (e) {
+      setError(apiErrors(e).message);
+    }
+  }, [path]);
+  useEffect(() => {
+    if (enabled) void reload();
+  }, [reload, enabled]);
+  return { data, error, reload };
+}
+
+export function Dashboard() {
+  const { data, error } = useLoad<OrganizationDto>('/api/v1/organization');
+  if (error) return <Notice kind="error">{error}</Notice>;
+  if (!data) return <p>Loading…</p>;
+  return (
+    <section>
+      <h1>{data.name}</h1>
+      <dl className="facts">
+        <dt>Legal name</dt>
+        <dd>{data.legalName}</dd>
+        <dt>Country</dt>
+        <dd>{data.countryCode}</dd>
+        <dt>Currency</dt>
+        <dd>{data.functionalCurrency}</dd>
+        <dt>Time zone</dt>
+        <dd>{data.timezone}</dd>
+      </dl>
+    </section>
+  );
+}
+
+export function OrgPicker() {
+  const { organizations, switchOrganization, user } = useSession();
+  const [message, setMessage] = useState('');
+  const pick = async (id: string) => {
+    try {
+      await switchOrganization(id);
+    } catch (e) {
+      setMessage(apiErrors(e).message);
+    }
+  };
+  // Switching rotates the session token, so the automatic pick must run exactly once.
+  const auto = useRef(false);
+  useEffect(() => {
+    if (auto.current) return;
+    if (organizations.length === 1 && organizations[0]) {
+      auto.current = true;
+      void pick(organizations[0].organizationId);
+    }
+  }, [organizations]);
+  return (
+    <main className="card narrow">
+      <h1>Choose an organisation</h1>
+      {message && <Notice kind="error">{message}</Notice>}
+      {organizations.length === 0 ? (
+        <p>
+          {user?.email} is not a member of any organisation yet. Ask an administrator for an
+          invitation, or <a href="#/register">register one</a>.
+        </p>
+      ) : (
+        <ul className="list">
+          {organizations.map((o) => (
+            <li key={o.organizationId}>
+              <button onClick={() => void pick(o.organizationId)}>{o.name}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </main>
+  );
+}
+
+export function UsersPage() {
+  const { can } = useSession();
+  const users = useLoad<MemberDto[]>('/api/v1/users');
+  const roles = useLoad<RoleDto[]>('/api/v1/roles', can('roles.view'));
+  const [email, setEmail] = useState('');
+  const [roleIds, setRoleIds] = useState<string[]>([]);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [message, setMessage] = useState('');
+  const [link, setLink] = useState('');
+  const [editing, setEditing] = useState<{ id: string; roleIds: string[] } | null>(null);
+
+  const invite = async () => {
+    const body = { email, roleIds };
+    const parsed = zodErrors(InviteUserRequest, body);
+    setErrors(parsed.errors);
+    if (!parsed.data) return;
+    try {
+      const created = await api<CreatedInvitationDto>('POST', '/api/v1/users', {
+        body,
+        idempotent: true,
+      });
+      setLink(`${location.origin}/#/accept?token=${created.token}`);
+      setEmail('');
+      setMessage('');
+    } catch (e) {
+      setMessage(apiErrors(e).message);
+    }
+  };
+  const act = async (fn: () => Promise<unknown>) => {
+    try {
+      await fn();
+      setMessage('');
+      setEditing(null);
+      await users.reload();
+    } catch (e) {
+      setMessage(apiErrors(e).message);
+    }
+  };
+  const toggle = (list: string[], id: string) =>
+    list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+
+  return (
+    <section>
+      <h1>People</h1>
+      {message && <Notice kind="error">{message}</Notice>}
+      {users.error && <Notice kind="error">{users.error}</Notice>}
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Email</th>
+              <th>Roles</th>
+              <th>Status</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {users.data?.map((m) => (
+              <tr key={m.id}>
+                <td>{m.email}</td>
+                <td>
+                  {editing?.id === m.id ? (
+                    <fieldset className="checks">
+                      <legend className="sr-only">Roles for {m.email}</legend>
+                      {roles.data?.map((r) => (
+                        <label key={r.id}>
+                          <input
+                            type="checkbox"
+                            checked={editing.roleIds.includes(r.id)}
+                            onChange={() =>
+                              setEditing({ id: m.id, roleIds: toggle(editing.roleIds, r.id) })
+                            }
+                          />{' '}
+                          {r.name}
+                        </label>
+                      ))}
+                      <button
+                        onClick={() =>
+                          void act(() =>
+                            api('PUT', `/api/v1/users/${m.id}/roles`, {
+                              body: { roleIds: editing.roleIds },
+                            }),
+                          )
+                        }
+                      >
+                        Save
+                      </button>{' '}
+                      <button className="link" onClick={() => setEditing(null)}>
+                        Cancel
+                      </button>
+                    </fieldset>
+                  ) : (
+                    m.roles.map((r) => r.name).join(', ')
+                  )}
+                </td>
+                <td>{m.status}</td>
+                <td className="actions">
+                  {can('users.assign_roles') && editing?.id !== m.id && (
+                    <button
+                      className="link"
+                      onClick={() => setEditing({ id: m.id, roleIds: m.roles.map((r) => r.id) })}
+                    >
+                      Edit roles
+                    </button>
+                  )}
+                  {can('users.update') && (
+                    <button
+                      className="link"
+                      onClick={() =>
+                        void act(() =>
+                          api('PATCH', `/api/v1/users/${m.id}`, {
+                            body: { status: m.status === 'active' ? 'suspended' : 'active' },
+                          }),
+                        )
+                      }
+                    >
+                      {m.status === 'active' ? 'Suspend' : 'Reactivate'}
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {can('users.invite') && roles.data && (
+        <>
+          <h2>Invite someone</h2>
+          <Form onSubmit={() => void invite()} submit="Create invitation">
+            <Field
+              label="Email"
+              name="invite-email"
+              type="email"
+              value={email}
+              onChange={setEmail}
+              error={errors.email}
+            />
+            <fieldset className="checks">
+              <legend>Roles</legend>
+              {roles.data.map((r) => (
+                <label key={r.id}>
+                  <input
+                    type="checkbox"
+                    checked={roleIds.includes(r.id)}
+                    onChange={() => setRoleIds(toggle(roleIds, r.id))}
+                  />{' '}
+                  {r.name}
+                </label>
+              ))}
+              {errors.roleIds && <small className="error">{errors.roleIds}</small>}
+            </fieldset>
+          </Form>
+          {link && (
+            <Notice kind="ok">
+              Email delivery is not set up yet. Send this link to the person (shown once):{' '}
+              <code className="wrap">{link}</code>
+            </Notice>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+export function RolesPage() {
+  const { can } = useSession();
+  const roles = useLoad<RoleDto[]>('/api/v1/roles');
+  const catalogue = useLoad<PermissionDto[]>('/api/v1/permissions', can('roles.manage'));
+  const [name, setName] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [message, setMessage] = useState('');
+
+  const create = async () => {
+    const body = { name, permissions: picked };
+    const parsed = zodErrors(NewRole, body);
+    setErrors(parsed.errors);
+    if (!parsed.data) return;
+    try {
+      await api('POST', '/api/v1/roles', { body });
+      setName('');
+      setPicked([]);
+      setMessage('');
+      await roles.reload();
+    } catch (e) {
+      const r = apiErrors(e);
+      setErrors(r.fields);
+      setMessage(r.message);
+    }
+  };
+  const toggle = (code: string) =>
+    setPicked((p) => (p.includes(code) ? p.filter((x) => x !== code) : [...p, code]));
+
+  return (
+    <section>
+      <h1>Roles</h1>
+      {roles.error && <Notice kind="error">{roles.error}</Notice>}
+      {message && <Notice kind="error">{message}</Notice>}
+      {roles.data?.map((r) => (
+        <details key={r.id}>
+          <summary>
+            {r.name} {r.isSystem && <span className="badge">system</span>}
+          </summary>
+          <p>{r.description}</p>
+          <p className="chips">
+            {r.permissions.map((p) => (
+              <span key={p} className="chip">
+                {p}
+              </span>
+            ))}
+          </p>
+        </details>
+      ))}
+      {can('roles.manage') && catalogue.data && (
+        <>
+          <h2>New custom role</h2>
+          <Form onSubmit={() => void create()} submit="Create role">
+            <Field
+              label="Role name"
+              name="role-name"
+              value={name}
+              onChange={setName}
+              error={errors.name}
+            />
+            <fieldset className="checks">
+              <legend>Permissions (you can only grant ones you hold)</legend>
+              {catalogue.data.map((p) => (
+                <label key={p.code} title={p.description}>
+                  <input
+                    type="checkbox"
+                    checked={picked.includes(p.code)}
+                    onChange={() => toggle(p.code)}
+                  />{' '}
+                  {p.code}
+                </label>
+              ))}
+            </fieldset>
+          </Form>
+        </>
+      )}
+    </section>
+  );
+}

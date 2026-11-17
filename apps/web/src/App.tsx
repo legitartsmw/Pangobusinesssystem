@@ -1,41 +1,99 @@
 import { useEffect, useState } from 'react';
-import { ReadyResponse } from '@sme/contracts';
+import { AcceptInvitationPage, LoginPage, RegisterPage } from './pages-auth';
+import { Dashboard, OrgPicker, RolesPage, UsersPage } from './pages-app';
+import { SessionProvider, useSession } from './session';
+import { ErrorBoundary } from './ui';
 
-type State = { kind: 'loading' } | { kind: 'ready' } | { kind: 'not_ready' } | { kind: 'error' };
-
-// Placeholder page for P1-LN00. The real application shell arrives in P1-LN15.
-export function App() {
-  const [state, setState] = useState<State>({ kind: 'loading' });
-
+function useRoute(): { path: string; params: URLSearchParams } {
+  const read = () => {
+    const hash = location.hash.replace(/^#/, '') || '/';
+    const [path = '/', query = ''] = hash.split('?');
+    return { path, params: new URLSearchParams(query) };
+  };
+  const [route, setRoute] = useState(read);
   useEffect(() => {
-    const controller = new AbortController();
-    fetch('/ready', { signal: controller.signal })
-      .then(async (response) => ReadyResponse.parse(await response.json()))
-      .then((body) => setState({ kind: body.status === 'ready' ? 'ready' : 'not_ready' }))
-      .catch((error: unknown) => {
-        if ((error as Error).name !== 'AbortError') setState({ kind: 'error' });
-      });
-    return () => controller.abort();
+    const on = () => setRoute(read());
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
   }, []);
+  return route;
+}
 
-  const label = {
-    loading: 'Checking API…',
-    ready: 'API is ready',
-    not_ready: 'API is up but the database is not ready',
-    error: 'API is unreachable',
-  }[state.kind];
+function Shell() {
+  const session = useSession();
+  const { path, params } = useRoute();
+
+  if (session.status === 'loading')
+    return (
+      <main className="card narrow">
+        <p>Loading…</p>
+      </main>
+    );
+  if (path === '/accept') return <AcceptInvitationPage token={params.get('token') ?? ''} />;
+  if (session.status === 'out') return path === '/register' ? <RegisterPage /> : <LoginPage />;
+  if (!session.organizationId) return <OrgPicker />;
+
+  const nav = [
+    { to: '/', label: 'Home', show: true },
+    { to: '/users', label: 'People', show: session.can('users.view') },
+    { to: '/roles', label: 'Roles', show: session.can('roles.view') },
+  ].filter((item) => item.show);
+  const current = session.organizations.find((o) => o.organizationId === session.organizationId);
+
+  let page = <Dashboard />;
+  if (path === '/users' && session.can('users.view')) page = <UsersPage />;
+  else if (path === '/roles' && session.can('roles.view')) page = <RolesPage />;
 
   return (
-    <main
-      style={{
-        fontFamily: 'system-ui, sans-serif',
-        maxWidth: 560,
-        margin: '4rem auto',
-        padding: '0 1rem',
-      }}
-    >
-      <h1>SME OS</h1>
-      <p role="status">{label}</p>
-    </main>
+    <>
+      <a className="skip" href="#main">
+        Skip to content
+      </a>
+      <header className="bar">
+        <strong>{current?.name ?? 'SME OS'}</strong>
+        {session.organizations.length > 1 && (
+          <select
+            aria-label="Switch organisation"
+            value={session.organizationId}
+            onChange={(e) => void session.switchOrganization(e.target.value)}
+          >
+            {session.organizations.map((o) => (
+              <option key={o.organizationId} value={o.organizationId}>
+                {o.name}
+              </option>
+            ))}
+          </select>
+        )}
+        <span className="spacer" />
+        <span className="who">{session.user?.email}</span>
+        <button className="link" onClick={() => void session.signOut()}>
+          Sign out
+        </button>
+      </header>
+      <nav aria-label="Main" className="nav">
+        {nav.map((item) => (
+          <a
+            key={item.to}
+            href={`#${item.to}`}
+            aria-current={path === item.to ? 'page' : undefined}
+          >
+            {item.label}
+          </a>
+        ))}
+      </nav>
+      <main id="main" className="content">
+        {page}
+      </main>
+    </>
+  );
+}
+
+export function App() {
+  return (
+    <ErrorBoundary>
+      <SessionProvider>
+        <Shell />
+      </SessionProvider>
+    </ErrorBoundary>
   );
 }
