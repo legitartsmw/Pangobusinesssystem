@@ -29,6 +29,12 @@ export interface Database extends DatabaseHealth, TransactionRunner, TenantTrans
   executor(): SqlExecutor;
   /** The ambient tenant transaction. Throws TenantContextError when there is none (fail closed). */
   tenantExecutor(): TenantExecutor;
+  /**
+   * Runs `fn` inside the open transaction acting for ANOTHER organisation, then restores the
+   * previous one. Only for self-service registration, which creates a brand-new organisation
+   * inside the public idempotency transaction. The id must be server-generated, never client input.
+   */
+  withOrganization<T>(organizationId: string, fn: (tx: TenantExecutor) => Promise<T>): Promise<T>;
 }
 
 /** The only role requests act as inside a tenant transaction (see migration 0005). */
@@ -140,6 +146,27 @@ export class DatabaseService implements Database, OnModuleDestroy {
       frozen,
       fn as (tx: SqlExecutor) => Promise<T>,
     );
+  }
+
+  async withOrganization<T>(
+    organizationId: string,
+    fn: (tx: TenantExecutor) => Promise<T>,
+  ): Promise<T> {
+    const tx = currentTransaction();
+    const tenant = currentTenant();
+    if (!tx || !tenant) {
+      throw new TenantContextError('withOrganization requires an open tenant transaction.');
+    }
+    const next: TenantContext = Object.freeze({ ...tenant, organizationId });
+    assertTenantContext(next);
+    const setOrg = (id: string) => tx.query(`SELECT set_config('app.org_id', $1, true)`, [id]);
+    await setOrg(organizationId);
+    try {
+      return await fn(Object.freeze({ query: tx.query, tenant: next }));
+    } finally {
+      // After a failure the transaction is aborted and will roll back; restoring is best effort.
+      await setOrg(tenant.organizationId).catch(() => undefined);
+    }
   }
 
   /** Shared transaction driver: BEGIN, optional setup, body, COMMIT; ROLLBACK on any throw. */

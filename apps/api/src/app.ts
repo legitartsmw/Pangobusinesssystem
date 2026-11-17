@@ -24,6 +24,7 @@ export interface CreateAppOptions {
   idempotencyLockWaitMs?: number;
   /** @internal Test seam, see AppModuleOptions. */
   authOptions?: AppModuleOptions['authOptions'];
+  registrationLimit?: AppModuleOptions['registrationLimit'];
   /** @internal Test seam: called for every route registered (route-inventory test). */
   onRoute?: (route: { method: string | string[]; url: string }) => void;
 }
@@ -42,6 +43,7 @@ export async function createApp(
       idempotencyScope: options.idempotencyScope,
       idempotencyLockWaitMs: options.idempotencyLockWaitMs,
       authOptions: options.authOptions,
+      registrationLimit: options.registrationLimit,
     }),
     new FastifyAdapter({
       genReqId: (request: IncomingMessage | Http2ServerRequest) =>

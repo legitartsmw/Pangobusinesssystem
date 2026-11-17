@@ -65,3 +65,7 @@ export type {
 } from './identity/identity.service.js';
 export { OWNER_ROLE_NAME, SYSTEM_ROLES } from './identity/system-roles.js';
 export type { SystemRoleDefinition } from './identity/system-roles.js';
+
+// Self-service registration (P1-LN02)
+export { RegistrationService } from './registration/registration.service.js';
+export type { AsOrganization } from './registration/registration.service.js';

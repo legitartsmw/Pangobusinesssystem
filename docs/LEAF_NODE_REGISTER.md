@@ -18,7 +18,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | Phase | Nodes | Status |
 |---|---|---|
 | 0 | 10 | 9 Implemented (documents), 1 Not started (review) |
-| 1 | 17 | 7 Tested (P1-LN00, P1-LN11, P1-LN12, P1-LN01, P1-LN03, P1-LN04, P1-LN05; awaiting review), 10 Not started |
+| 1 | 17 | 8 Tested (P1-LN00, P1-LN11, P1-LN12, P1-LN01, P1-LN03, P1-LN04, P1-LN05, P1-LN02; awaiting review), 9 Not started |
 | 2 | 38 | Not started |
 | 3 | 28 | Not started |
 | 4 | 13 | Not started |
@@ -52,7 +52,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | P1-LN10 | Audit event recording | Append-only audit events from the application layer | P1-LN04 | NS |
 | P1-LN05 | Memberships and roles | Membership, system roles, permission catalogue | P1-LN04 | TE |
 | P1-LN06 | Permission enforcement | Permission guards, scopes, service-level checks, permission matrix tests | P1-LN05, P1-LN10 | NS |
-| P1-LN02 | Organisation registration API | Public registration creating org, owner, roles, defaults | P1-LN01, P1-LN03, P1-LN05, P1-LN12 | NS |
+| P1-LN02 | Organisation registration API | Public registration creating org, owner, roles, defaults | P1-LN01, P1-LN03, P1-LN05, P1-LN12 | TE |
 | P1-LN13 | Branch management | Branches and branch-scoped access | P1-LN06 | NS |
 | P1-LN14 | Settings and document numbering | Validated settings, module activation, gap-free sequences | P1-LN06, P1-LN10 | NS |
 | P1-LN07 | Customers | Parties and customer records, API, events | P1-LN06, P1-LN10, P1-LN12 | NS |
@@ -188,6 +188,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | P1-LN03 | 2026-11-15 | c37fda7 | Clean clone: `pnpm install --frozen-lockfile`, `format:check`, `lint`, `build`, `typecheck` green; `CI=true TEST_DATABASE_URL=… pnpm test` → 26 files, 292 tests passed (was 245); CI guard verified (auth integration file fails when `TEST_DATABASE_URL` is unset); `pnpm audit --prod` no known vulnerabilities; compiled server run against a migrated database: `/auth/me` 401 without cookie, `/health` 200, bad login uniform 401, login sets `HttpOnly; SameSite=Lax; Path=/` cookie, `/auth/me` 200 with cookie, logout without CSRF token 403, with token 204, `/auth/me` 401 afterwards | pending review |
 | P1-LN04 | 2026-11-16 | c085452 | Clean clone: `pnpm install --frozen-lockfile`, `format:check`, `lint`, `build`, `typecheck` green; `CI=true TEST_DATABASE_URL=… pnpm test` → 27 files, 305 tests passed (was 292); CI guard verified (tenant isolation file fails when `TEST_DATABASE_URL` is unset); `pnpm audit --prod` no known vulnerabilities; `pnpm db:migrate && pnpm db:check-rls` passes on a fresh database (10 tables) | pending review |
 | P1-LN05 | 2026-11-16 | 8cba044 | Clean clone: `pnpm install --frozen-lockfile`, `format:check`, `lint`, `build`, `typecheck` green; `CI=true TEST_DATABASE_URL=… pnpm test` → 28 files, 321 tests passed (was 305); CI guard verified (identity file fails when `TEST_DATABASE_URL` is unset); `pnpm audit --prod` no known vulnerabilities; `pnpm db:migrate && pnpm db:check-rls` passes on a fresh database (16 tables) | pending review |
+| P1-LN02 | 2026-11-17 | see git log | `format:check`, `lint`, `build` green; 29 files, 328 tests passed (was 321). Registration tests: exact rows, owner sign-in sees only own org with MWK/Africa/Blantyre, same-key replay, enumeration-safe answer, nothing left on failure, two-tenant isolation, rate limit. Deviations: no e-mail verification (no mail system), no head-office branch or sequences yet | pending review |
 
 ### P1-LN00 acceptance criteria → evidence
 | Criterion | Evidence |

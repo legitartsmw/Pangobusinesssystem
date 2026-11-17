@@ -97,6 +97,9 @@ Cookie session for the web app (CSRF-protected); `Authorization: Bearer sme_live
 - `POST /api/v1/auth/switch-organization` `{ organizationId }` selects the active organisation. Non-member or unknown → 404. Rotates the session cookie and CSRF token. Until memberships exist (P1-LN05) it denies everyone.
 - A session with no active organisation gets 403 on tenant endpoints.
 
+### Registration (P1-LN02)
+`POST /api/v1/public/organizations` (public, `Idempotency-Key` required, 5 per hour per address in-process) with `{organization, owner: {email, password}, acceptTerms: true}` → `202 {status: "registration_received"}`. The answer is identical when the e-mail already has an account (nothing is created), so addresses cannot be enumerated; the owner signs in, picks the organisation via `GET /auth/organizations`, and switches in. One transaction creates the user, organisation (country/currency defaults from data), nine system roles, Owner membership and `OrganizationRegistered`. E-mail verification is not built yet (no mail system); head-office branch and document sequences wait for P1-LN13 and the sales/finance nodes.
+
 ### Users, roles and invitations (P1-LN05)
 `id` in `/users` is the membership id. All tenant endpoints check a permission in the service (403 otherwise); other organisations' ids are 404.
 - `GET /users` (`users.view`), `POST /users` (`users.invite`; returns the one-time `token` because e-mail delivery is a later node), `PATCH /users/{id}` `{status}` (`users.update`), `PUT /users/{id}/roles` (`users.assign_roles`).

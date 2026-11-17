@@ -11,6 +11,7 @@ import {
   SqlMembershipChecker,
   OrganizationRepository,
   OrganizationService,
+  RegistrationService,
 } from '@sme/foundation';
 import type { AuthServiceOptions } from '@sme/foundation';
 import { IdempotencyStore, OutboxWriter } from '@sme/kernel';
@@ -39,6 +40,11 @@ import {
   RolesController,
   UsersController,
 } from './identity/identity.controllers.js';
+import {
+  REGISTRATION_LIMIT,
+  REGISTRATION_SERVICE,
+  RegistrationController,
+} from './registration/registration.controller.js';
 import { OrganizationController } from './organization/organization.controller.js';
 import { ORGANIZATION_SERVICE } from './organization/organization.tokens.js';
 import { TenantTransactionInterceptor } from './tenancy/tenant-transaction.interceptor.js';
@@ -57,6 +63,8 @@ export interface AppModuleOptions {
   idempotencyLockWaitMs?: number;
   /** @internal Test seam: clock, throttle and session policy for AuthService. */
   authOptions?: AuthServiceOptions;
+  /** Test seam for the public registration rate limit. */
+  registrationLimit?: { perWindow: number; windowMs: number };
 }
 
 @Module({})
@@ -69,6 +77,7 @@ export class AppModule {
         AuthController,
         OrganizationController,
         UsersController,
+        RegistrationController,
         RolesController,
         PermissionsController,
         InvitationsController,
@@ -125,6 +134,16 @@ export class AppModule {
             new IdentityService(new IdentityRepository(), new OutboxWriter(), auth, {
               clock: options.authOptions?.clock,
             }),
+        },
+        {
+          provide: REGISTRATION_SERVICE,
+          inject: [AUTH_SERVICE, IDENTITY_SERVICE, ORGANIZATION_SERVICE],
+          useFactory: (auth: AuthService, identity: IdentityService, orgs: OrganizationService) =>
+            new RegistrationService(orgs, identity, auth, new OutboxWriter()),
+        },
+        {
+          provide: REGISTRATION_LIMIT,
+          useValue: options.registrationLimit ?? { perWindow: 5, windowMs: 60 * 60_000 },
         },
         { provide: APP_GUARD, useClass: SessionGuard },
         { provide: APP_INTERCEPTOR, useClass: TenantTransactionInterceptor },

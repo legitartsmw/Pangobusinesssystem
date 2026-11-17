@@ -519,6 +519,7 @@ describe.skipIf(!testDatabaseUrl)('authentication over HTTP', () => {
       'GET /ready',
       'POST /api/v1/auth/login',
       'POST /api/v1/invitations/accept-new',
+      'POST /api/v1/public/organizations',
     ];
 
     it('lists the registered routes (sanity)', () => {
