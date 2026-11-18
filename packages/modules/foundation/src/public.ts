@@ -69,3 +69,5 @@ export type { SystemRoleDefinition } from './identity/system-roles.js';
 // Self-service registration (P1-LN02)
 export { RegistrationService } from './registration/registration.service.js';
 export type { AsOrganization } from './registration/registration.service.js';
+export { scopeAllows, widestScope } from './identity/scope.js';
+export type { ScopeActor, ScopedRecord } from './identity/scope.js';

@@ -17,10 +17,12 @@ import type {
   PermissionDto,
   RoleDto,
 } from '@sme/contracts';
-import { AcceptInvitationExistingUser, AcceptInvitationNewUser } from '@sme/contracts';
+import { AcceptInvitationExistingUser, AcceptInvitationNewUser, PERMISSIONS } from '@sme/contracts';
+import type { EffectivePermission } from '@sme/contracts';
 import { NotFoundError } from '@sme/kernel';
 import { hashToken, invitationOrganization } from '@sme/foundation';
 import type { AuthenticatedSession, IdentityService } from '@sme/foundation';
+import { AuthenticatedOnly, RequirePermission } from '../authz/require-permission.decorator.js';
 import { CurrentAuth } from '../auth/current-auth.decorator.js';
 import { Public } from '../auth/public.decorator.js';
 import { DATABASE } from '../database/database.service.js';
@@ -42,6 +44,7 @@ abstract class IdentityControllerBase {
 @Controller('api/v1/users')
 @RequiresTenant()
 export class UsersController extends IdentityControllerBase {
+  @RequirePermission(PERMISSIONS.USERS_VIEW)
   @Get()
   async list(@CurrentAuth() auth: AuthenticatedSession): Promise<MemberDto[]> {
     const tx = this.db.tenantExecutor();
@@ -49,6 +52,7 @@ export class UsersController extends IdentityControllerBase {
   }
 
   /** Returns the one-time token: e-mail delivery is a later node, so the inviter shares it. */
+  @RequirePermission(PERMISSIONS.USERS_INVITE)
   @Post()
   @Idempotent({ required: false })
   async invite(
@@ -60,6 +64,7 @@ export class UsersController extends IdentityControllerBase {
     return { ...toInvitationDto(invitation), token };
   }
 
+  @RequirePermission(PERMISSIONS.USERS_UPDATE)
   @Patch(':id')
   async setStatus(
     @Param('id') id: string,
@@ -70,6 +75,7 @@ export class UsersController extends IdentityControllerBase {
     return toMemberDto(await this.identity.setMemberStatus(tx, auth.userId, idParam(id), body));
   }
 
+  @RequirePermission(PERMISSIONS.USERS_ASSIGN_ROLES)
   @Put(':id/roles')
   async setRoles(
     @Param('id') id: string,
@@ -84,18 +90,21 @@ export class UsersController extends IdentityControllerBase {
 @Controller('api/v1/roles')
 @RequiresTenant()
 export class RolesController extends IdentityControllerBase {
+  @RequirePermission(PERMISSIONS.ROLES_VIEW)
   @Get()
   async list(@CurrentAuth() auth: AuthenticatedSession): Promise<RoleDto[]> {
     const tx = this.db.tenantExecutor();
     return (await this.identity.listRoles(tx, auth.userId)).map(toRoleDto);
   }
 
+  @RequirePermission(PERMISSIONS.ROLES_MANAGE)
   @Post()
   async create(@Body() body: unknown, @CurrentAuth() auth: AuthenticatedSession): Promise<RoleDto> {
     const tx = this.db.tenantExecutor();
     return toRoleDto(await this.identity.createRole(tx, auth.userId, body));
   }
 
+  @RequirePermission(PERMISSIONS.ROLES_MANAGE)
   @Patch(':id')
   async update(
     @Param('id') id: string,
@@ -106,6 +115,7 @@ export class RolesController extends IdentityControllerBase {
     return toRoleDto(await this.identity.updateRole(tx, auth.userId, idParam(id), body));
   }
 
+  @RequirePermission(PERMISSIONS.ROLES_MANAGE)
   @Put(':id/permissions')
   async setPermissions(
     @Param('id') id: string,
@@ -122,11 +132,13 @@ export class RolesController extends IdentityControllerBase {
 export class PermissionsController extends IdentityControllerBase {
   /** The signed-in user's own permission codes here, so the UI can show only what they can use. */
   @Get('mine')
-  async mine(@CurrentAuth() auth: AuthenticatedSession): Promise<string[]> {
+  @AuthenticatedOnly()
+  async mine(@CurrentAuth() auth: AuthenticatedSession): Promise<EffectivePermission[]> {
     const tx = this.db.tenantExecutor();
-    return [...(await this.identity.permissionsOf(tx, auth.userId))].sort();
+    return this.identity.effectivePermissions(tx, auth.userId);
   }
 
+  @RequirePermission(PERMISSIONS.ROLES_VIEW)
   @Get()
   async catalogue(@CurrentAuth() auth: AuthenticatedSession): Promise<PermissionDto[]> {
     const tx = this.db.tenantExecutor();
@@ -138,7 +150,7 @@ export class PermissionsController extends IdentityControllerBase {
 @Controller('api/v1/invitations')
 export class InvitationsController extends IdentityControllerBase {
   @Get()
-  @RequiresTenant()
+  @RequirePermission(PERMISSIONS.USERS_VIEW)
   async list(@CurrentAuth() auth: AuthenticatedSession): Promise<InvitationDto[]> {
     const tx = this.db.tenantExecutor();
     return (await this.identity.listInvitations(tx, auth.userId)).map((i) =>
@@ -147,7 +159,7 @@ export class InvitationsController extends IdentityControllerBase {
   }
 
   @Delete(':id')
-  @RequiresTenant()
+  @RequirePermission(PERMISSIONS.USERS_INVITE)
   @HttpCode(204)
   async revoke(@Param('id') id: string, @CurrentAuth() auth: AuthenticatedSession): Promise<void> {
     const tx = this.db.tenantExecutor();
@@ -179,6 +191,7 @@ export class InvitationsController extends IdentityControllerBase {
 
   /** Accept as the signed-in user (the invitation must be for their own address). */
   @Post('accept')
+  @AuthenticatedOnly()
   @Tenantless()
   @HttpCode(200)
   async acceptExisting(

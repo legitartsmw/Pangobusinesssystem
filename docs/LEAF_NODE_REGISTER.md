@@ -18,7 +18,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | Phase | Nodes | Status |
 |---|---|---|
 | 0 | 10 | 9 Implemented (documents), 1 Not started (review) |
-| 1 | 17 | 8 Tested (P1-LN00, P1-LN11, P1-LN12, P1-LN01, P1-LN03, P1-LN04, P1-LN05, P1-LN02; awaiting review), 1 Implemented (P1-LN15), 8 Not started |
+| 1 | 17 | 9 Tested (P1-LN00, P1-LN11, P1-LN12, P1-LN01, P1-LN03, P1-LN04, P1-LN05, P1-LN02, P1-LN06; awaiting review), 1 Implemented (P1-LN15), 7 Not started |
 | 2 | 38 | Not started |
 | 3 | 28 | Not started |
 | 4 | 13 | Not started |
@@ -51,7 +51,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | P1-LN04 | Tenant isolation | Tenant context, RLS policies, CI policy check | P1-LN01, P1-LN03 | TE |
 | P1-LN10 | Audit event recording | Append-only audit events from the application layer | P1-LN04 | NS |
 | P1-LN05 | Memberships and roles | Membership, system roles, permission catalogue | P1-LN04 | TE |
-| P1-LN06 | Permission enforcement | Permission guards, scopes, service-level checks, permission matrix tests | P1-LN05, P1-LN10 | NS |
+| P1-LN06 | Permission enforcement | Permission guards, scopes, service-level checks, permission matrix tests | P1-LN05, P1-LN10 | TE |
 | P1-LN02 | Organisation registration API | Public registration creating org, owner, roles, defaults | P1-LN01, P1-LN03, P1-LN05, P1-LN12 | TE |
 | P1-LN13 | Branch management | Branches and branch-scoped access | P1-LN06 | NS |
 | P1-LN14 | Settings and document numbering | Validated settings, module activation, gap-free sequences | P1-LN06, P1-LN10 | NS |
@@ -190,6 +190,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | P1-LN05 | 2026-11-16 | 8cba044 | Clean clone: `pnpm install --frozen-lockfile`, `format:check`, `lint`, `build`, `typecheck` green; `CI=true TEST_DATABASE_URL=… pnpm test` → 28 files, 321 tests passed (was 305); CI guard verified (identity file fails when `TEST_DATABASE_URL` is unset); `pnpm audit --prod` no known vulnerabilities; `pnpm db:migrate && pnpm db:check-rls` passes on a fresh database (16 tables) | pending review |
 | P1-LN02 | 2026-11-17 | see git log | `format:check`, `lint`, `build` green; 29 files, 328 tests passed (was 321). Registration tests: exact rows, owner sign-in sees only own org with MWK/Africa/Blantyre, same-key replay, enumeration-safe answer, nothing left on failure, two-tenant isolation, rate limit. Deviations: no e-mail verification (no mail system), no head-office branch or sequences yet | pending review |
 | P1-LN15 | 2026-11-17 | see git log | Real-browser journey `node tools/e2e/journey.mjs` against API + Postgres (non-superuser login): register → sign in → MWK dashboard → invite → accept in second browser → Viewer sees no People/Roles menus → sign out holds after reload → owner suspends viewer: all PASS. Gaps vs card: not run in CI; no Lighthouse run; no branch/customer steps (nodes not built); P1-LN06 guards not built (menus gate on `/permissions/mine`; the API enforces); minimal hash router and fetch client instead of router + TanStack Query (add when list screens grow); icon is SVG only | status Implemented, not Tested |
+| P1-LN06 | 2026-11-18 | see git log | Full gate green. Route inventory: every route public, authenticated-only or permissioned (build fails otherwise). Matrix: 9 system roles x every protected route plus anonymous, allowed exactly where the role holds the permission. Typed constants equal the DB catalogue. Scope truth table (unit). Direct service call without permission rejected. Deviations: check lives in the tenant interceptor (guards run before the transaction exists); denials logged, audit rows wait for P1-LN10 (dependency not yet built); branch scope enforced when P1-LN13 lands; endpoint is `/permissions/mine` | pending review |
 
 ### P1-LN00 acceptance criteria → evidence
 | Criterion | Evidence |

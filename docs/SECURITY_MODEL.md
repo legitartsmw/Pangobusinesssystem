@@ -42,6 +42,9 @@ Codes are `module.action[.detail]` in the global `permissions` table (read-only 
 
 Rules enforced in `IdentityService`: nobody can grant or remove a permission they do not hold; system roles are immutable (clone to customise); the organisation always keeps an active Owner; you cannot suspend yourself; role edits apply on the next request (permissions are read per request, no cache); a suspended membership holds no permissions and cannot switch in; invitations are single-use, expire after 7 days, are stored as hashes, fail uniformly, and are re-checked against the inviter's current rights when accepted. Scopes (`own`, `branch`) are stored but enforced in P1-LN06/P1-LN13.
 
+### Enforcement (P1-LN06)
+Every route declares exactly one access rule: `@Public()`, `@AuthenticatedOnly()` (concerns only the signed-in user) or `@RequirePermission(PERMISSIONS.X)`. The check runs inside the request's tenant transaction before the handler and reads current roles (no cache), and services check again. A route with no rule, or two, fails the route-inventory test. The matrix test sends every protected route as each of the nine system roles and an anonymous caller and requires 403/401 exactly where the role lacks the permission. `GET /api/v1/permissions/mine` returns effective permissions with scope. Scope evaluation (`own`, `branch`, `organization`) is a tested pure function; branch data arrives with P1-LN13, so every grant is organisation-wide for now. Denials are logged (no audit rows until P1-LN10).
+
 ## 5. Audit
 - `audit_events` append-only: actor type (user, system, automation, ai_approved), actor id, entity, action, before/after, request id, IP, user agent.
 - Ledger and stock tables carry `created_by`, `origin`, `request_id`; automation runs have `rule_run_id` and the authorising user/rule owner.

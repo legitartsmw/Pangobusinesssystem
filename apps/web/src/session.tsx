@@ -36,7 +36,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setCsrfToken(info.csrfToken);
       const organizations = await api<UserOrganizationDto[]>('GET', '/api/v1/auth/organizations');
       const permissions = info.activeOrganizationId
-        ? new Set(await api<string[]>('GET', '/api/v1/permissions/mine'))
+        ? new Set(
+            (await api<Array<{ code: string }>>('GET', '/api/v1/permissions/mine')).map(
+              (p) => p.code,
+            ),
+          )
         : new Set<string>();
       setState({
         status: 'in',
@@ -95,4 +99,9 @@ export function useSession(): SessionApi {
   const value = useContext(Ctx);
   if (!value) throw new Error('useSession outside SessionProvider');
   return value;
+}
+
+/** UI hint only: hides what the user cannot use. The API enforces every permission itself. */
+export function usePermission(code: string): boolean {
+  return useSession().can(code);
 }

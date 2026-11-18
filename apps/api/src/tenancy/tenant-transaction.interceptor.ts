@@ -1,6 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { CallHandler, ExecutionContext, NestInterceptor } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import type { IdentityService } from '@sme/foundation';
 import type { FastifyRequest } from 'fastify';
 import { Observable, from, lastValueFrom } from 'rxjs';
 import { ForbiddenError, getRequestContext } from '@sme/kernel';
@@ -8,6 +9,8 @@ import type { TenantContext } from '@sme/kernel';
 import '../auth/auth.types.js';
 import { DATABASE } from '../database/database.service.js';
 import type { Database } from '../database/database.service.js';
+import { REQUIRE_PERMISSION } from '../authz/require-permission.decorator.js';
+import { IDENTITY_SERVICE } from '../identity/identity.tokens.js';
 import { REQUIRES_TENANT, TENANTLESS } from './requires-tenant.decorator.js';
 
 /**
@@ -21,9 +24,12 @@ import { REQUIRES_TENANT, TENANTLESS } from './requires-tenant.decorator.js';
  */
 @Injectable()
 export class TenantTransactionInterceptor implements NestInterceptor {
+  private readonly logger = new Logger(TenantTransactionInterceptor.name);
+
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     @Inject(Reflector) private readonly reflector: Reflector,
+    @Inject(IDENTITY_SERVICE) private readonly identity: IdentityService,
   ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
@@ -52,10 +58,23 @@ export class TenantTransactionInterceptor implements NestInterceptor {
       userId: auth.userId,
       requestId: getRequestContext()?.requestId ?? null,
     };
+    const permission = this.reflector.getAllAndOverride<string | undefined>(REQUIRE_PERMISSION, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
     return from(
-      this.db.tenantTransaction(tenant, () =>
-        lastValueFrom(next.handle(), { defaultValue: undefined }),
-      ),
+      this.db.tenantTransaction(tenant, async (tx) => {
+        if (permission) {
+          const held = await this.identity.permissionsOf(tx, auth.userId);
+          if (!held.has(permission)) {
+            this.logger.warn(
+              `permission denied: ${permission} user=${auth.userId} org=${tenant.organizationId} ${context.getClass().name}.${context.getHandler().name}`,
+            );
+            throw new ForbiddenError();
+          }
+        }
+        return lastValueFrom(next.handle(), { defaultValue: undefined });
+      }),
     );
   }
 }

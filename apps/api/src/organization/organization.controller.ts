@@ -1,9 +1,11 @@
 import { Controller, Get, Headers, HttpCode, Inject, Patch, Body, Res } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
+import { PERMISSIONS } from '@sme/contracts';
 import type { OrganizationDto } from '@sme/contracts';
 import { ValidationError } from '@sme/kernel';
 import { toOrganizationDto } from '@sme/foundation';
 import type { AuthenticatedSession, IdentityService, OrganizationService } from '@sme/foundation';
+import { RequirePermission } from '../authz/require-permission.decorator.js';
 import { CurrentAuth } from '../auth/current-auth.decorator.js';
 import { DATABASE } from '../database/database.service.js';
 import type { Database } from '../database/database.service.js';
@@ -50,6 +52,7 @@ export class OrganizationController {
   ) {}
 
   @Get()
+  @RequirePermission(PERMISSIONS.ORG_VIEW)
   async get(
     @CurrentAuth() auth: AuthenticatedSession,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -62,6 +65,7 @@ export class OrganizationController {
   }
 
   @Patch()
+  @RequirePermission(PERMISSIONS.ORG_UPDATE)
   @HttpCode(200)
   async update(
     @Body() body: unknown,

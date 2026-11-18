@@ -8,6 +8,7 @@ import {
   SetRolePermissions,
 } from '@sme/contracts';
 import type {
+  EffectivePermission,
   EventActor,
   RoleChangedPayload,
   UserActivatedPayload,
@@ -80,6 +81,14 @@ export class IdentityService {
   /** Permission codes the user holds in the current organisation (empty if not an active member). */
   async permissionsOf(tx: TenantExecutor, userId: string): Promise<Set<string>> {
     return this.repository.permissionsOfUser(tx, userId);
+  }
+
+  /** Effective permissions with their scope (code -> widest scope across the user's roles). */
+  async effectivePermissions(tx: TenantExecutor, userId: string): Promise<EffectivePermission[]> {
+    const map = await this.repository.effectivePermissionsOfUser(tx, userId);
+    return [...map]
+      .map(([code, scope]) => ({ code, scope }))
+      .sort((a, b) => a.code.localeCompare(b.code));
   }
 
   async requirePermission(tx: TenantExecutor, userId: string, code: string): Promise<Set<string>> {

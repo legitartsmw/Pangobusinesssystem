@@ -1,5 +1,7 @@
 import type { SqlExecutor, TenantExecutor } from '@sme/kernel';
+import type { PermissionScope } from '@sme/contracts';
 import type { MembershipChecker } from '../auth/ports.js';
+import { widestScope } from './scope.js';
 
 export interface RoleRecord {
   id: string;
@@ -252,6 +254,26 @@ export class IdentityRepository {
       [userId],
     );
     return new Set(rows.map((r) => r.code));
+  }
+
+  /** Effective permissions of the user here: code -> widest scope across their roles. */
+  async effectivePermissionsOfUser(
+    tx: TenantExecutor,
+    userId: string,
+  ): Promise<Map<string, PermissionScope>> {
+    const { rows } = await tx.query<{ code: string; scope: PermissionScope }>(
+      `SELECT rp.permission_code AS code, rp.scope
+         FROM memberships m
+         JOIN membership_roles mr ON mr.membership_id = m.id
+         JOIN role_permissions rp ON rp.role_id = mr.role_id
+        WHERE m.user_id = $1 AND m.status = 'active'`,
+      [userId],
+    );
+    const byCode = new Map<string, PermissionScope[]>();
+    for (const row of rows) byCode.set(row.code, [...(byCode.get(row.code) ?? []), row.scope]);
+    return new Map(
+      [...byCode].map(([code, scopes]) => [code, widestScope(scopes) as PermissionScope]),
+    );
   }
 
   /** Active memberships holding the Owner system role, other than `exceptMembershipId`. */
