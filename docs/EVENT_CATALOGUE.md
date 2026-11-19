@@ -84,3 +84,7 @@ Failures retry with exponential backoff; after the maximum attempts the event is
 ## 4. Ordering
 
 Per-aggregate ordering is preserved by `aggregate_id` + monotonically increasing `sequence`; consumers that need strict order process by aggregate. Global ordering is not guaranteed and must not be assumed.
+
+## Branches (P1-LN13)
+
+`BranchCreated {branchId, code, name, isHeadOffice}`, `BranchUpdated {branchId, changed[]}`, `BranchArchived {branchId, code}`, `MembershipBranchesChanged {membershipId, added[], removed[]}`. Aggregate `Branch` (or `Membership` for the last).

@@ -71,3 +71,8 @@ export { RegistrationService } from './registration/registration.service.js';
 export type { AsOrganization } from './registration/registration.service.js';
 export { scopeAllows, widestScope } from './identity/scope.js';
 export type { ScopeActor, ScopedRecord } from './identity/scope.js';
+
+// Branches (P1-LN13)
+export { BranchRepository } from './branch/branch.repository.js';
+export type { BranchRecord } from './branch/branch.repository.js';
+export { BranchService, HEAD_OFFICE_CODE } from './branch/branch.service.js';

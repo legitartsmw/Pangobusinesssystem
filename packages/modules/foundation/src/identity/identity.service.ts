@@ -9,6 +9,7 @@ import {
 } from '@sme/contracts';
 import type {
   EffectivePermission,
+  PermissionScope,
   EventActor,
   RoleChangedPayload,
   UserActivatedPayload,
@@ -89,6 +90,15 @@ export class IdentityService {
     return [...map]
       .map(([code, scope]) => ({ code, scope }))
       .sort((a, b) => a.code.localeCompare(b.code));
+  }
+
+  /** The scope at which the user holds a permission here, or undefined when they do not hold it. */
+  async scopeOf(
+    tx: TenantExecutor,
+    userId: string,
+    code: string,
+  ): Promise<PermissionScope | undefined> {
+    return (await this.repository.effectivePermissionsOfUser(tx, userId)).get(code);
   }
 
   async requirePermission(tx: TenantExecutor, userId: string, code: string): Promise<Set<string>> {

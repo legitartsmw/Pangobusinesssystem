@@ -1,3 +1,4 @@
+import type { BranchService } from '../branch/branch.service.js';
 import { RegisterOrganizationRequest } from '@sme/contracts';
 import type { OrganizationRegisteredPayload } from '@sme/contracts';
 import { ConflictError, parseOrThrow, uuidv7 } from '@sme/kernel';
@@ -22,6 +23,7 @@ export class RegistrationService {
     private readonly identity: IdentityService,
     private readonly auth: AuthService,
     private readonly outbox: OutboxWriter,
+    private readonly branches: BranchService,
     private readonly newId: () => string = uuidv7,
   ) {}
 
@@ -47,7 +49,8 @@ export class RegistrationService {
     const organizationId = this.newId();
     await asOrganization(organizationId, async (orgTx) => {
       const organization = await this.organizations.create(orgTx, data.organization);
-      await this.identity.bootstrapOwner(orgTx, userId);
+      const membershipId = await this.identity.bootstrapOwner(orgTx, userId);
+      await this.branches.bootstrapHeadOffice(orgTx, userId, membershipId);
       const payload: OrganizationRegisteredPayload = {
         organizationId,
         ownerUserId: userId,

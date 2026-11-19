@@ -35,6 +35,8 @@ const COVERED_TENANT_TABLES = [
   'role_permissions',
   'membership_roles',
   'invitations',
+  'branches',
+  'membership_branches',
 ];
 
 describe.skipIf(!testDatabaseUrl)('tenant isolation (ADR-0003)', () => {

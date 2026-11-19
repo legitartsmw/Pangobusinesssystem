@@ -13,6 +13,7 @@ export const OWNER_ROLE_NAME = 'Owner';
 
 const VIEW_ALL = [
   'org.view',
+  'branches.view',
   'customers.view',
   'suppliers.view',
   'products.view',
@@ -30,10 +31,12 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
     description: 'Runs the organisation day to day; cannot change organisation settings.',
     permissions: [
       'org.view',
+      'branches.view',
       'users.view',
       'users.invite',
       'users.update',
       'users.assign_roles',
+      'branches.manage',
       'roles.view',
       'roles.manage',
       'customers.view',
@@ -70,6 +73,7 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
     description: 'Sells to customers.',
     permissions: [
       'org.view',
+      'branches.view',
       'customers.view',
       'customers.manage',
       'products.view',
@@ -83,6 +87,7 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
     description: 'Operates the till.',
     permissions: [
       'org.view',
+      'branches.view',
       'customers.view',
       'products.view',
       'sales.view',
@@ -96,6 +101,7 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
     description: 'Looks after stock.',
     permissions: [
       'org.view',
+      'branches.view',
       'products.view',
       'inventory.view',
       'inventory.adjust',
@@ -107,6 +113,7 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
     description: 'Buys from suppliers.',
     permissions: [
       'org.view',
+      'branches.view',
       'suppliers.view',
       'suppliers.manage',
       'products.view',
@@ -118,7 +125,7 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
   {
     name: 'HR',
     description: 'Manages people records.',
-    permissions: ['org.view', 'users.view', 'hr.view', 'hr.manage'],
+    permissions: ['org.view', 'branches.view', 'users.view', 'hr.view', 'hr.manage'],
   },
   { name: 'Viewer', description: 'Read-only access to business data.', permissions: VIEW_ALL },
 ];

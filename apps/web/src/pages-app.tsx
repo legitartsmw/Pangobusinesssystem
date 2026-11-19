@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { InviteUserRequest, NewRole } from '@sme/contracts';
+import { InviteUserRequest, NewBranch, NewRole } from '@sme/contracts';
 import type {
+  BranchDto,
   CreatedInvitationDto,
   MemberDto,
   OrganizationDto,
@@ -329,6 +330,117 @@ export function RolesPage() {
                 </label>
               ))}
             </fieldset>
+          </Form>
+        </>
+      )}
+    </section>
+  );
+}
+
+export function BranchesPage() {
+  const { can } = useSession();
+  const branches = useLoad<BranchDto[]>('/api/v1/branches');
+  const [code, setCode] = useState('');
+  const [name, setName] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [message, setMessage] = useState('');
+  const manage = can('branches.manage');
+
+  const run = async (action: () => Promise<unknown>) => {
+    try {
+      await action();
+      setMessage('');
+      await branches.reload();
+    } catch (e) {
+      const r = apiErrors(e);
+      setErrors(r.fields);
+      setMessage(r.message);
+    }
+  };
+  const create = async () => {
+    const body = { code, name };
+    const parsed = zodErrors(NewBranch, body);
+    setErrors(parsed.errors);
+    if (!parsed.data) return;
+    await run(async () => {
+      await api('POST', '/api/v1/branches', { body });
+      setCode('');
+      setName('');
+    });
+  };
+
+  return (
+    <section>
+      <h1>Branches</h1>
+      {branches.error && <Notice kind="error">{branches.error}</Notice>}
+      {message && <Notice kind="error">{message}</Notice>}
+      <table>
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Name</th>
+            <th>Status</th>
+            {manage && <th />}
+          </tr>
+        </thead>
+        <tbody>
+          {branches.data?.map((b) => (
+            <tr key={b.id}>
+              <td>{b.code}</td>
+              <td>
+                {b.name} {b.isHeadOffice && <span className="badge">head office</span>}
+              </td>
+              <td>{b.status}</td>
+              {manage && (
+                <td>
+                  {b.status === 'active' && !b.isHeadOffice && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void run(() =>
+                            api('PATCH', `/api/v1/branches/${b.id}`, {
+                              body: { isHeadOffice: true },
+                            }),
+                          )
+                        }
+                      >
+                        Make head office
+                      </button>{' '}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void run(() => api('POST', `/api/v1/branches/${b.id}/archive`))
+                        }
+                      >
+                        Archive
+                      </button>
+                    </>
+                  )}
+                </td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {manage && (
+        <>
+          <h2>New branch</h2>
+          <Form onSubmit={() => void create()} submit="Add branch">
+            <Field
+              label="Code"
+              name="branch-code"
+              value={code}
+              onChange={setCode}
+              error={errors.code}
+            />
+            <Field
+              label="Name"
+              name="branch-name"
+              value={name}
+              onChange={setName}
+              error={errors.name}
+            />
           </Form>
         </>
       )}

@@ -12,6 +12,8 @@ import {
   OrganizationRepository,
   OrganizationService,
   RegistrationService,
+  BranchRepository,
+  BranchService,
 } from '@sme/foundation';
 import type { AuthServiceOptions } from '@sme/foundation';
 import { IdempotencyStore, OutboxWriter } from '@sme/kernel';
@@ -45,6 +47,8 @@ import {
   REGISTRATION_SERVICE,
   RegistrationController,
 } from './registration/registration.controller.js';
+import { BranchesController, MemberBranchesController } from './branch/branch.controller.js';
+import { BRANCH_SERVICE } from './branch/branch.tokens.js';
 import { OrganizationController } from './organization/organization.controller.js';
 import { ORGANIZATION_SERVICE } from './organization/organization.tokens.js';
 import { TenantTransactionInterceptor } from './tenancy/tenant-transaction.interceptor.js';
@@ -81,6 +85,8 @@ export class AppModule {
         RolesController,
         PermissionsController,
         InvitationsController,
+        BranchesController,
+        MemberBranchesController,
         ...(options.extraControllers ?? []),
       ],
       providers: [
@@ -136,10 +142,20 @@ export class AppModule {
             }),
         },
         {
+          provide: BRANCH_SERVICE,
+          inject: [IDENTITY_SERVICE],
+          useFactory: (identity: IdentityService) =>
+            new BranchService(new BranchRepository(), new OutboxWriter(), identity),
+        },
+        {
           provide: REGISTRATION_SERVICE,
-          inject: [AUTH_SERVICE, IDENTITY_SERVICE, ORGANIZATION_SERVICE],
-          useFactory: (auth: AuthService, identity: IdentityService, orgs: OrganizationService) =>
-            new RegistrationService(orgs, identity, auth, new OutboxWriter()),
+          inject: [AUTH_SERVICE, IDENTITY_SERVICE, ORGANIZATION_SERVICE, BRANCH_SERVICE],
+          useFactory: (
+            auth: AuthService,
+            identity: IdentityService,
+            orgs: OrganizationService,
+            branches: BranchService,
+          ) => new RegistrationService(orgs, identity, auth, new OutboxWriter(), branches),
         },
         {
           provide: REGISTRATION_LIMIT,

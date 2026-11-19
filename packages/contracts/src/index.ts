@@ -7,3 +7,4 @@ export * from './money.js';
 export * from './organization.js';
 export * from './registration.js';
 export * from './permissions.js';
+export * from './branch.js';

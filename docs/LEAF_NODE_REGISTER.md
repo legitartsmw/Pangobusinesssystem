@@ -18,7 +18,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | Phase | Nodes | Status |
 |---|---|---|
 | 0 | 10 | 9 Implemented (documents), 1 Not started (review) |
-| 1 | 17 | 9 Tested (P1-LN00, P1-LN11, P1-LN12, P1-LN01, P1-LN03, P1-LN04, P1-LN05, P1-LN02, P1-LN06; awaiting review), 1 Implemented (P1-LN15), 7 Not started |
+| 1 | 17 | 10 Tested (P1-LN13, P1-LN00, P1-LN11, P1-LN12, P1-LN01, P1-LN03, P1-LN04, P1-LN05, P1-LN02, P1-LN06; awaiting review), 1 Implemented (P1-LN15), 6 Not started |
 | 2 | 38 | Not started |
 | 3 | 28 | Not started |
 | 4 | 13 | Not started |
@@ -53,7 +53,7 @@ Registry table format is machine-checked (IDs unique, dependencies exist, no cyc
 | P1-LN05 | Memberships and roles | Membership, system roles, permission catalogue | P1-LN04 | TE |
 | P1-LN06 | Permission enforcement | Permission guards, scopes, service-level checks, permission matrix tests | P1-LN05, P1-LN10 | TE |
 | P1-LN02 | Organisation registration API | Public registration creating org, owner, roles, defaults | P1-LN01, P1-LN03, P1-LN05, P1-LN12 | TE |
-| P1-LN13 | Branch management | Branches and branch-scoped access | P1-LN06 | NS |
+| P1-LN13 | Branch management | Branches and branch-scoped access | P1-LN06 | TE |
 | P1-LN14 | Settings and document numbering | Validated settings, module activation, gap-free sequences | P1-LN06, P1-LN10 | NS |
 | P1-LN07 | Customers | Parties and customer records, API, events | P1-LN06, P1-LN10, P1-LN12 | NS |
 | P1-LN08 | Suppliers | Supplier records sharing party model | P1-LN07 | NS |
@@ -257,3 +257,4 @@ Carry-overs: memberships checker (P1-LN05), `PATCH /organization` permission (P1
 Criterion-by-criterion table: `docs/progress/P1-LN03-authentication.md`. In short: login, logout, logout-everywhere and password change flows; expired (idle and absolute), revoked and disabled-user sessions rejected; missing CSRF token → 403; account and IP throttling → 429 with `Retry-After`; password change revokes every session and rotates the cookie; the route-inventory test shows only `GET /health`, `GET /ready` and `POST /api/v1/auth/login` are reachable without a session.
 
 Deviations: `@node-rs/argon2` instead of a built-in (Node 22 has none); no registration endpoint (P1-LN02). Known limitations: throttle counters are read-then-write (small overshoot under parallel bursts); small built-in breached-password list; purge of expired sessions not scheduled; no password reset or e-mail verification; MFA unused until Phase 5.
+| P1-LN13 | 2026-11-18 | see git log | Full gate green (358 tests). Branches CRUD, archive, one head office (partial unique index), unique code, user-branch assignment, branch-scoped reads (404 on unassigned), registration seeds head office. Events BranchCreated/Updated/Archived, MembershipBranchesChanged. Deviations: no `default_branch_id`; branch-scope RLS policies wait for the first branch-bearing table (P2); role editor cannot yet grant a permission at `branch` scope (API takes codes only; tests set scope in SQL); user-branch assignment UI not built (API only); audit rows wait for P1-LN10 | pending review |

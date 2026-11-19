@@ -103,6 +103,7 @@ Cookie session for the web app (CSRF-protected); `Authorization: Bearer sme_live
 ### Users, roles and invitations (P1-LN05)
 `id` in `/users` is the membership id. All tenant endpoints check a permission in the service (403 otherwise); other organisations' ids are 404.
 - `GET /users` (`users.view`), `POST /users` (`users.invite`; returns the one-time `token` because e-mail delivery is a later node), `PATCH /users/{id}` `{status}` (`users.update`), `PUT /users/{id}/roles` (`users.assign_roles`).
+- `GET /branches`, `GET /branches/{id}` (`branches.view`; branch-scoped callers see only assigned branches, others 404), `POST /branches`, `PATCH /branches/{id}` (`isHeadOffice:true` moves the flag), `POST /branches/{id}/archive` (`branches.manage`; 422 for head office or branches with active users). `GET/PUT /users/{id}/branches` (`users.view` / `users.assign_roles`).
 - `GET /roles` (`roles.view`), `POST /roles`, `PATCH /roles/{id}`, `PUT /roles/{id}/permissions` (`roles.manage`), `GET /permissions` (`roles.view`).
 - `GET /invitations` (`users.view`), `DELETE /invitations/{id}` (`users.invite`).
 - `POST /invitations/accept-new` is public: `{token, password}` creates the account and membership; the organisation comes from the token. `POST /invitations/accept` `{token}` is for a signed-in user whose e-mail matches. Invalid, expired, used and revoked tokens give the same 404.

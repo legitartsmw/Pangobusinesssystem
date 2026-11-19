@@ -21,6 +21,7 @@ As implemented (P1-LN04): every request with an active organisation runs in one 
 
 ## 4. Authorisation
 - **RBAC with permission codes.** Roles are bundles of permissions per organisation. System roles (Owner, Admin, Accountant, Sales, Cashier, Storekeeper, Procurement, HR, Viewer) are seeded and cloneable.
+- **Branches.** `branches.view` is held by every system role; `branches.manage` by Owner and Admin. Branch-scoped holders see only assigned branches (unassigned = 404).
 - **Scope:** permissions are granted with a scope — `own`, `branch`, or `organization`. Membership has branch assignments.
 - **Approval hierarchies:** thresholds per action type and branch (e.g. adjustment value > MWK X requires Manager; > Y requires Owner). The requester can never approve their own request.
 - Enforced in application services (not just controllers) so jobs, imports and AI tools cannot bypass it. Every permission check has a test (permission matrix tests).
@@ -38,7 +39,7 @@ Codes are `module.action[.detail]` in the global `permissions` table (read-only 
 | Storekeeper | `org.view`, `products.view`, `inventory.view`/`adjust`, `purchasing.view` |
 | Procurement | `org.view`, `suppliers.view`/`manage`, `products.view`, `inventory.view`, `purchasing.view`/`create` |
 | HR | `org.view`, `users.view`, `hr.view`/`manage` |
-| Viewer | all `*.view` codes (no `users`, `roles` or `hr`) |
+| Viewer | all `*.view` codes (including `branches.view`) (no `users`, `roles` or `hr`) |
 
 Rules enforced in `IdentityService`: nobody can grant or remove a permission they do not hold; system roles are immutable (clone to customise); the organisation always keeps an active Owner; you cannot suspend yourself; role edits apply on the next request (permissions are read per request, no cache); a suspended membership holds no permissions and cannot switch in; invitations are single-use, expire after 7 days, are stored as hashes, fail uniformly, and are re-checked against the inviter's current rights when accepted. Scopes (`own`, `branch`) are stored but enforced in P1-LN06/P1-LN13.
 
