@@ -16,6 +16,8 @@ import {
   BranchService,
   AuditService,
   AuditQueryService,
+  SettingsRepository,
+  SettingsService,
 } from '@sme/foundation';
 import type { AuthServiceOptions } from '@sme/foundation';
 import { IdempotencyStore, OutboxWriter } from '@sme/kernel';
@@ -50,6 +52,12 @@ import {
   RegistrationController,
 } from './registration/registration.controller.js';
 import { BranchesController, MemberBranchesController } from './branch/branch.controller.js';
+import {
+  DocumentSequencesController,
+  ModulesController,
+  SettingsController,
+} from './settings/settings.controller.js';
+import { SETTINGS_SERVICE } from './settings/settings.tokens.js';
 import { AuditController } from './audit/audit.controller.js';
 import { AUDIT_QUERY_SERVICE, AUDIT_SERVICE } from './audit/audit.tokens.js';
 import { BRANCH_SERVICE } from './branch/branch.tokens.js';
@@ -91,6 +99,9 @@ export class AppModule {
         InvitationsController,
         BranchesController,
         AuditController,
+        SettingsController,
+        ModulesController,
+        DocumentSequencesController,
         MemberBranchesController,
         ...(options.extraControllers ?? []),
       ],
@@ -154,6 +165,18 @@ export class AppModule {
             new BranchService(new BranchRepository(), new OutboxWriter(), identity, audit),
         },
         { provide: AUDIT_SERVICE, useValue: new AuditService() },
+        {
+          provide: SETTINGS_SERVICE,
+          inject: [IDENTITY_SERVICE, AUDIT_SERVICE],
+          useFactory: (identity: IdentityService, audit: AuditService) =>
+            new SettingsService(
+              new SettingsRepository(),
+              new OutboxWriter(),
+              identity,
+              audit,
+              options.authOptions?.clock,
+            ),
+        },
         {
           provide: AUDIT_QUERY_SERVICE,
           inject: [IDENTITY_SERVICE],

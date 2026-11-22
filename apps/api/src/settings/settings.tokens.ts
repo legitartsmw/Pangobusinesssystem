@@ -1,0 +1,1 @@
+export const SETTINGS_SERVICE = Symbol('SETTINGS_SERVICE');

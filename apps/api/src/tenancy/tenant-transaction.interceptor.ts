@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { CallHandler, ExecutionContext, NestInterceptor } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { AuditService, IdentityService } from '@sme/foundation';
+import type { AuditService, IdentityService, SettingsService } from '@sme/foundation';
 import type { FastifyRequest } from 'fastify';
 import { Observable, from, lastValueFrom } from 'rxjs';
 import { ForbiddenError, getRequestContext } from '@sme/kernel';
@@ -11,6 +11,8 @@ import { DATABASE } from '../database/database.service.js';
 import type { Database } from '../database/database.service.js';
 import { REQUIRE_PERMISSION } from '../authz/require-permission.decorator.js';
 import { AUDIT_SERVICE } from '../audit/audit.tokens.js';
+import { REQUIRES_MODULE } from '../settings/requires-module.decorator.js';
+import { SETTINGS_SERVICE } from '../settings/settings.tokens.js';
 import { IDENTITY_SERVICE } from '../identity/identity.tokens.js';
 import { REQUIRES_TENANT, TENANTLESS } from './requires-tenant.decorator.js';
 
@@ -32,6 +34,7 @@ export class TenantTransactionInterceptor implements NestInterceptor {
     @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(IDENTITY_SERVICE) private readonly identity: IdentityService,
     @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
+    @Inject(SETTINGS_SERVICE) private readonly settings: SettingsService,
   ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
@@ -64,6 +67,10 @@ export class TenantTransactionInterceptor implements NestInterceptor {
       context.getHandler(),
       context.getClass(),
     ]);
+    const requiredModule = this.reflector.getAllAndOverride<string | undefined>(REQUIRES_MODULE, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
     const handler = `${context.getClass().name}.${context.getHandler().name}`;
     let denied = false;
     return from(
@@ -79,6 +86,7 @@ export class TenantTransactionInterceptor implements NestInterceptor {
               throw new ForbiddenError();
             }
           }
+          if (requiredModule) await this.settings.assertModuleEnabled(tx, requiredModule);
           return lastValueFrom(next.handle(), { defaultValue: undefined });
         })
         .catch(async (error: unknown) => {

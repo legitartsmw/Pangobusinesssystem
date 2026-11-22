@@ -14,6 +14,7 @@ export const OWNER_ROLE_NAME = 'Owner';
 const VIEW_ALL = [
   'org.view',
   'branches.view',
+  'settings.view',
   'customers.view',
   'suppliers.view',
   'products.view',
@@ -32,6 +33,7 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
     permissions: [
       'org.view',
       'branches.view',
+      'settings.view',
       'users.view',
       'users.invite',
       'users.update',
@@ -75,6 +77,7 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
     permissions: [
       'org.view',
       'branches.view',
+      'settings.view',
       'customers.view',
       'customers.manage',
       'products.view',
@@ -89,6 +92,7 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
     permissions: [
       'org.view',
       'branches.view',
+      'settings.view',
       'customers.view',
       'products.view',
       'sales.view',
@@ -103,6 +107,7 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
     permissions: [
       'org.view',
       'branches.view',
+      'settings.view',
       'products.view',
       'inventory.view',
       'inventory.adjust',
@@ -115,6 +120,7 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
     permissions: [
       'org.view',
       'branches.view',
+      'settings.view',
       'suppliers.view',
       'suppliers.manage',
       'products.view',
@@ -126,7 +132,14 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
   {
     name: 'HR',
     description: 'Manages people records.',
-    permissions: ['org.view', 'branches.view', 'users.view', 'hr.view', 'hr.manage'],
+    permissions: [
+      'org.view',
+      'branches.view',
+      'settings.view',
+      'users.view',
+      'hr.view',
+      'hr.manage',
+    ],
   },
   { name: 'Viewer', description: 'Read-only access to business data.', permissions: VIEW_ALL },
 ];

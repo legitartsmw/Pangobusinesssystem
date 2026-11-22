@@ -81,3 +81,8 @@ export { BranchService, HEAD_OFFICE_CODE } from './branch/branch.service.js';
 export { AuditQueryService, AuditService } from './audit/audit.service.js';
 export type { AuditEntry } from './audit/audit.service.js';
 export { diffRecords, redact } from './audit/diff.js';
+
+// Settings, modules and document numbering (P1-LN14)
+export { SettingsRepository } from './settings/settings.repository.js';
+export { SettingsService } from './settings/settings.service.js';
+export { counterKey, formatDocumentNumber } from './settings/numbering.js';

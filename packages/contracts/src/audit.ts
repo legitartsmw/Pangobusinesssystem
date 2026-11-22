@@ -1,7 +1,16 @@
 import { z } from 'zod';
 
 /** Closed lists: an audit row can only name a registered entity type and a known action. */
-export const AUDIT_ENTITY_TYPES = ['branch', 'role', 'membership', 'invitation', 'access'] as const;
+export const AUDIT_ENTITY_TYPES = [
+  'branch',
+  'role',
+  'membership',
+  'invitation',
+  'access',
+  'setting',
+  'module',
+  'sequence',
+] as const;
 export const AUDIT_ACTIONS = [
   'created',
   'updated',
