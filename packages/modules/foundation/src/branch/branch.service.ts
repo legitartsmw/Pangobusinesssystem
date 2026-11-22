@@ -14,12 +14,21 @@ import {
   uuidv7,
 } from '@sme/kernel';
 import type { OutboxWriter, TenantExecutor } from '@sme/kernel';
+import type { AuditService } from '../audit/audit.service.js';
 import type { IdentityService } from '../identity/identity.service.js';
 import { scopeAllows } from '../identity/scope.js';
 import type { BranchRecord, BranchRepository } from './branch.repository.js';
 
 const rule = (code: string, message: string): BusinessRuleViolation =>
   new BusinessRuleViolation(message, [{ path: '', code, message }]);
+
+const snapshot = (b: BranchRecord) => ({
+  code: b.code,
+  name: b.name,
+  address: b.address,
+  isHeadOffice: b.isHeadOffice,
+  status: b.status,
+});
 
 export const HEAD_OFFICE_CODE = 'HO';
 
@@ -33,6 +42,7 @@ export class BranchService {
     private readonly repository: BranchRepository,
     private readonly outbox: OutboxWriter,
     private readonly identity: IdentityService,
+    private readonly audit?: AuditService,
     private readonly newId: () => string = uuidv7,
   ) {}
 
@@ -116,7 +126,17 @@ export class BranchService {
       const payload: BranchUpdatedPayload = { branchId: id, changed };
       await this.emit(tx, 'BranchUpdated', id, payload, actorId);
     }
-    return this.existing(tx, id);
+    const after = await this.existing(tx, id);
+    if (changed.length > 0) {
+      await this.audit?.record(tx, {
+        entityType: 'branch',
+        entityId: id,
+        action: 'updated',
+        before: snapshot(branch),
+        after: snapshot(after),
+      });
+    }
+    return after;
   }
 
   async archive(tx: TenantExecutor, actorId: string, id: string): Promise<BranchRecord> {
@@ -135,6 +155,13 @@ export class BranchService {
     await this.repository.archive(tx, id);
     const payload: BranchArchivedPayload = { branchId: id, code: branch.code };
     await this.emit(tx, 'BranchArchived', id, payload, actorId);
+    await this.audit?.record(tx, {
+      entityType: 'branch',
+      entityId: id,
+      action: 'archived',
+      before: { status: 'active' },
+      after: { status: 'archived' },
+    });
     return this.existing(tx, id);
   }
 
@@ -175,6 +202,13 @@ export class BranchService {
         actorId,
         'Membership',
       );
+      await this.audit?.record(tx, {
+        entityType: 'membership',
+        entityId: membershipId,
+        action: 'branches_changed',
+        before: { branchIds: [...current].sort() },
+        after: { branchIds: [...next].sort() },
+      });
     }
     return next;
   }
@@ -199,6 +233,12 @@ export class BranchService {
       isHeadOffice: branch.isHeadOffice,
     };
     await this.emit(tx, 'BranchCreated', branch.id, payload, actorId);
+    await this.audit?.record(tx, {
+      entityType: 'branch',
+      entityId: branch.id,
+      action: 'created',
+      after: snapshot(branch),
+    });
     return branch;
   }
 

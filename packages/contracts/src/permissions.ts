@@ -32,6 +32,7 @@ export const PERMISSIONS = {
   REPORTS_VIEW: 'reports.view',
   BRANCHES_VIEW: 'branches.view',
   BRANCHES_MANAGE: 'branches.manage',
+  AUDIT_READ: 'audit.read',
 } as const;
 
 export type KnownPermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

@@ -1,3 +1,4 @@
+import type { AuditService, AuditEntry } from '../audit/audit.service.js';
 import {
   AcceptInvitationNewUser,
   InviteUserRequest,
@@ -45,6 +46,8 @@ export interface RoleView extends RoleRecord {
 }
 
 export interface IdentityServiceOptions {
+  /** Audit trail; absent in unit tests that do not need it. */
+  audit?: AuditService;
   clock?: Clock;
   newId?: () => string;
   newToken?: () => string;
@@ -65,6 +68,7 @@ export class IdentityService {
   private readonly clock: Clock;
   private readonly newId: () => string;
   private readonly newToken: () => string;
+  private readonly auditTrail: AuditService | undefined;
 
   constructor(
     private readonly repository: IdentityRepository,
@@ -74,6 +78,7 @@ export class IdentityService {
   ) {
     this.clock = options.clock ?? systemClock;
     this.newId = options.newId ?? uuidv7;
+    this.auditTrail = options.audit;
     this.newToken = options.newToken ?? (() => generateToken());
   }
 
@@ -173,6 +178,12 @@ export class IdentityService {
       added: permissions,
       removed: [],
     });
+    await this.audit(tx, {
+      entityType: 'role',
+      entityId: role.id,
+      action: 'created',
+      after: { name: role.name, description: role.description, permissions },
+    });
     return { ...role, permissions };
   }
 
@@ -196,7 +207,15 @@ export class IdentityService {
       added: [],
       removed: [],
     });
-    return this.roleView(tx, roleId);
+    const updated = await this.roleView(tx, roleId);
+    await this.audit(tx, {
+      entityType: 'role',
+      entityId: roleId,
+      action: 'updated',
+      before: { name: role.name, description: role.description },
+      after: { name: updated.name, description: updated.description },
+    });
+    return updated;
   }
 
   async setRolePermissions(
@@ -221,6 +240,13 @@ export class IdentityService {
         membershipId: null,
         added,
         removed,
+      });
+      await this.audit(tx, {
+        entityType: 'role',
+        entityId: roleId,
+        action: 'permissions_changed',
+        before: { permissions: [...current].sort() },
+        after: { permissions: [...next].sort() },
       });
     }
     return this.roleView(tx, roleId);
@@ -266,6 +292,13 @@ export class IdentityService {
       added: nextIds.filter((id) => !currentIds.includes(id)),
       removed: currentIds.filter((id) => !nextIds.includes(id)),
     });
+    await this.audit(tx, {
+      entityType: 'membership',
+      entityId: membershipId,
+      action: 'roles_changed',
+      before: { roleIds: [...currentIds].sort() },
+      after: { roleIds: [...nextIds].sort() },
+    });
     return this.member(tx, membershipId);
   }
 
@@ -288,6 +321,13 @@ export class IdentityService {
       }
     }
     await this.repository.setMembershipStatus(tx, membershipId, data.status);
+    await this.audit(tx, {
+      entityType: 'membership',
+      entityId: membershipId,
+      action: 'status_changed',
+      before: { status: member.status },
+      after: { status: data.status },
+    });
     return this.member(tx, membershipId);
   }
 
@@ -335,6 +375,12 @@ export class IdentityService {
       payload,
       actor: { type: 'user', id: actorId },
     });
+    await this.audit(tx, {
+      entityType: 'invitation',
+      entityId: invitation.id,
+      action: 'created',
+      after: { email: invitation.email, roleIds, expiresAt: invitation.expiresAt.toISOString() },
+    });
     return { invitation, token };
   }
 
@@ -358,6 +404,7 @@ export class IdentityService {
     if (!(await this.repository.revokeInvitation(tx, id, this.clock.now()))) {
       throw rule('invitation_not_pending', 'Only a pending invitation can be revoked.');
     }
+    await this.audit(tx, { entityType: 'invitation', entityId: id, action: 'revoked' });
   }
 
   /** A person without an account accepts: the account is created from the invited address. */
@@ -458,6 +505,13 @@ export class IdentityService {
       payload,
       actor,
     });
+    await this.audit(tx, {
+      entityType: 'membership',
+      entityId: membershipId,
+      action: invitationId ? 'accepted' : 'created',
+      after: { userId, roleIds: [...roleIds].sort(), invitationId },
+      actor: { type: 'user', id: userId },
+    });
     return membershipId;
   }
 
@@ -538,6 +592,10 @@ export class IdentityService {
     if ((await this.repository.countOtherActiveOwners(tx, membershipId)) === 0) {
       throw rule('last_owner', 'The organization must keep at least one active Owner.');
     }
+  }
+
+  private async audit(tx: TenantExecutor, entry: AuditEntry): Promise<void> {
+    await this.auditTrail?.record(tx, entry);
   }
 
   private async emitRoleChanged(

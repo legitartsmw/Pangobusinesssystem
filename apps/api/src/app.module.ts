@@ -14,6 +14,8 @@ import {
   RegistrationService,
   BranchRepository,
   BranchService,
+  AuditService,
+  AuditQueryService,
 } from '@sme/foundation';
 import type { AuthServiceOptions } from '@sme/foundation';
 import { IdempotencyStore, OutboxWriter } from '@sme/kernel';
@@ -48,6 +50,8 @@ import {
   RegistrationController,
 } from './registration/registration.controller.js';
 import { BranchesController, MemberBranchesController } from './branch/branch.controller.js';
+import { AuditController } from './audit/audit.controller.js';
+import { AUDIT_QUERY_SERVICE, AUDIT_SERVICE } from './audit/audit.tokens.js';
 import { BRANCH_SERVICE } from './branch/branch.tokens.js';
 import { OrganizationController } from './organization/organization.controller.js';
 import { ORGANIZATION_SERVICE } from './organization/organization.tokens.js';
@@ -86,6 +90,7 @@ export class AppModule {
         PermissionsController,
         InvitationsController,
         BranchesController,
+        AuditController,
         MemberBranchesController,
         ...(options.extraControllers ?? []),
       ],
@@ -135,17 +140,24 @@ export class AppModule {
         },
         {
           provide: IDENTITY_SERVICE,
-          inject: [AUTH_SERVICE],
-          useFactory: (auth: AuthService) =>
+          inject: [AUTH_SERVICE, AUDIT_SERVICE],
+          useFactory: (auth: AuthService, audit: AuditService) =>
             new IdentityService(new IdentityRepository(), new OutboxWriter(), auth, {
               clock: options.authOptions?.clock,
+              audit,
             }),
         },
         {
           provide: BRANCH_SERVICE,
+          inject: [IDENTITY_SERVICE, AUDIT_SERVICE],
+          useFactory: (identity: IdentityService, audit: AuditService) =>
+            new BranchService(new BranchRepository(), new OutboxWriter(), identity, audit),
+        },
+        { provide: AUDIT_SERVICE, useValue: new AuditService() },
+        {
+          provide: AUDIT_QUERY_SERVICE,
           inject: [IDENTITY_SERVICE],
-          useFactory: (identity: IdentityService) =>
-            new BranchService(new BranchRepository(), new OutboxWriter(), identity),
+          useFactory: (identity: IdentityService) => new AuditQueryService(identity),
         },
         {
           provide: REGISTRATION_SERVICE,

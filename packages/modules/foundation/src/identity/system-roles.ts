@@ -37,6 +37,7 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
       'users.update',
       'users.assign_roles',
       'branches.manage',
+      'audit.read',
       'roles.view',
       'roles.manage',
       'customers.view',

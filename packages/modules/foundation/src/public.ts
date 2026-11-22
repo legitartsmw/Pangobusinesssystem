@@ -76,3 +76,8 @@ export type { ScopeActor, ScopedRecord } from './identity/scope.js';
 export { BranchRepository } from './branch/branch.repository.js';
 export type { BranchRecord } from './branch/branch.repository.js';
 export { BranchService, HEAD_OFFICE_CODE } from './branch/branch.service.js';
+
+// Audit trail (P1-LN10)
+export { AuditQueryService, AuditService } from './audit/audit.service.js';
+export type { AuditEntry } from './audit/audit.service.js';
+export { diffRecords, redact } from './audit/diff.js';

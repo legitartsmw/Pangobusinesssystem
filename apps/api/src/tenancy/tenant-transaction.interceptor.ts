@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { CallHandler, ExecutionContext, NestInterceptor } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { IdentityService } from '@sme/foundation';
+import type { AuditService, IdentityService } from '@sme/foundation';
 import type { FastifyRequest } from 'fastify';
 import { Observable, from, lastValueFrom } from 'rxjs';
 import { ForbiddenError, getRequestContext } from '@sme/kernel';
@@ -10,6 +10,7 @@ import '../auth/auth.types.js';
 import { DATABASE } from '../database/database.service.js';
 import type { Database } from '../database/database.service.js';
 import { REQUIRE_PERMISSION } from '../authz/require-permission.decorator.js';
+import { AUDIT_SERVICE } from '../audit/audit.tokens.js';
 import { IDENTITY_SERVICE } from '../identity/identity.tokens.js';
 import { REQUIRES_TENANT, TENANTLESS } from './requires-tenant.decorator.js';
 
@@ -30,6 +31,7 @@ export class TenantTransactionInterceptor implements NestInterceptor {
     @Inject(DATABASE) private readonly db: Database,
     @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(IDENTITY_SERVICE) private readonly identity: IdentityService,
+    @Inject(AUDIT_SERVICE) private readonly audit: AuditService,
   ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
@@ -62,19 +64,47 @@ export class TenantTransactionInterceptor implements NestInterceptor {
       context.getHandler(),
       context.getClass(),
     ]);
+    const handler = `${context.getClass().name}.${context.getHandler().name}`;
+    let denied = false;
     return from(
-      this.db.tenantTransaction(tenant, async (tx) => {
-        if (permission) {
-          const held = await this.identity.permissionsOf(tx, auth.userId);
-          if (!held.has(permission)) {
-            this.logger.warn(
-              `permission denied: ${permission} user=${auth.userId} org=${tenant.organizationId} ${context.getClass().name}.${context.getHandler().name}`,
-            );
-            throw new ForbiddenError();
+      this.db
+        .tenantTransaction(tenant, async (tx) => {
+          if (permission) {
+            const held = await this.identity.permissionsOf(tx, auth.userId);
+            if (!held.has(permission)) {
+              denied = true;
+              this.logger.warn(
+                `permission denied: ${permission} user=${auth.userId} org=${tenant.organizationId} ${handler}`,
+              );
+              throw new ForbiddenError();
+            }
           }
-        }
-        return lastValueFrom(next.handle(), { defaultValue: undefined });
-      }),
+          return lastValueFrom(next.handle(), { defaultValue: undefined });
+        })
+        .catch(async (error: unknown) => {
+          // The denied request's own transaction rolled back, so the denial is written in a new one.
+          if (denied && permission) await this.recordDenial(tenant, permission, handler);
+          throw error;
+        }),
     );
+  }
+
+  private async recordDenial(
+    tenant: TenantContext,
+    permission: string,
+    handler: string,
+  ): Promise<void> {
+    try {
+      await this.db.tenantTransaction(tenant, (tx) =>
+        this.audit.record(tx, {
+          entityType: 'access',
+          entityId: null,
+          action: 'permission_denied',
+          after: { permission, handler },
+        }),
+      );
+    } catch (error) {
+      this.logger.error(`could not record permission denial: ${String(error)}`);
+    }
   }
 }

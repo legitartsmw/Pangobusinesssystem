@@ -61,7 +61,14 @@ export async function createApp(
     .getInstance()
     .addHook('onRequest', (request, reply, done) => {
       void reply.header('x-request-id', request.id);
-      runWithRequestContext({ requestId: request.id }, done);
+      runWithRequestContext(
+        {
+          requestId: request.id,
+          ip: request.ip,
+          userAgent: String(request.headers['user-agent'] ?? '') || undefined,
+        },
+        done,
+      );
     });
 
   const onRoute = options.onRoute;

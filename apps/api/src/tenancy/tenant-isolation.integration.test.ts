@@ -37,6 +37,7 @@ const COVERED_TENANT_TABLES = [
   'invitations',
   'branches',
   'membership_branches',
+  'audit_events',
 ];
 
 describe.skipIf(!testDatabaseUrl)('tenant isolation (ADR-0003)', () => {

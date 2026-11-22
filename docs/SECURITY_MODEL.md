@@ -49,7 +49,7 @@ Every route declares exactly one access rule: `@Public()`, `@AuthenticatedOnly()
 ## 5. Audit
 - `audit_events` append-only: actor type (user, system, automation, ai_approved), actor id, entity, action, before/after, request id, IP, user agent.
 - Ledger and stock tables carry `created_by`, `origin`, `request_id`; automation runs have `rule_run_id` and the authorising user/rule owner.
-- Audit rows cannot be updated or deleted by the application role.
+- Audit rows cannot be updated or deleted by the application role, nor by any role (trigger). Rows are written in the same transaction as the change; permission denials are written in their own. Origin (request id, IP, user agent) comes from the request context. Keys named like password/token/secret/hash are never stored. `audit.read` (Owner, Admin) gates the query API. Auth events (login, password change) are still structured log lines.
 
 ## 6. Data protection
 - TLS everywhere; HSTS.
