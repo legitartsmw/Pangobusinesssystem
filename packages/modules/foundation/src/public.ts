@@ -86,3 +86,12 @@ export { diffRecords, redact } from './audit/diff.js';
 export { SettingsRepository } from './settings/settings.repository.js';
 export { SettingsService } from './settings/settings.service.js';
 export { counterKey, formatDocumentNumber } from './settings/numbering.js';
+
+// Parties and customers (P1-LN07)
+export { PartyRepository } from './party/party.repository.js';
+export type { PartyRecord, OrgDefaults } from './party/party.repository.js';
+export { PartyService } from './party/party.service.js';
+export { normaliseEmail, normalisePhone, normaliseTaxId } from './party/normalise.js';
+export { CustomerRepository } from './customer/customer.repository.js';
+export type { CustomerRecord } from './customer/customer.repository.js';
+export { CustomerService, toCustomerDto } from './customer/customer.service.js';

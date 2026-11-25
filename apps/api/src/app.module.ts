@@ -18,6 +18,10 @@ import {
   AuditQueryService,
   SettingsRepository,
   SettingsService,
+  PartyRepository,
+  PartyService,
+  CustomerRepository,
+  CustomerService,
 } from '@sme/foundation';
 import type { AuthServiceOptions } from '@sme/foundation';
 import { IdempotencyStore, OutboxWriter } from '@sme/kernel';
@@ -58,6 +62,8 @@ import {
   SettingsController,
 } from './settings/settings.controller.js';
 import { SETTINGS_SERVICE } from './settings/settings.tokens.js';
+import { CustomersController } from './customer/customer.controller.js';
+import { CUSTOMER_SERVICE, PARTY_SERVICE } from './customer/customer.tokens.js';
 import { AuditController } from './audit/audit.controller.js';
 import { AUDIT_QUERY_SERVICE, AUDIT_SERVICE } from './audit/audit.tokens.js';
 import { BRANCH_SERVICE } from './branch/branch.tokens.js';
@@ -99,6 +105,7 @@ export class AppModule {
         InvitationsController,
         BranchesController,
         AuditController,
+        CustomersController,
         SettingsController,
         ModulesController,
         DocumentSequencesController,
@@ -165,6 +172,19 @@ export class AppModule {
             new BranchService(new BranchRepository(), new OutboxWriter(), identity, audit),
         },
         { provide: AUDIT_SERVICE, useValue: new AuditService() },
+        { provide: PARTY_SERVICE, useValue: new PartyService(new PartyRepository()) },
+        {
+          provide: CUSTOMER_SERVICE,
+          inject: [PARTY_SERVICE, IDENTITY_SERVICE, AUDIT_SERVICE],
+          useFactory: (parties: PartyService, identity: IdentityService, audit: AuditService) =>
+            new CustomerService(
+              new CustomerRepository(),
+              parties,
+              new OutboxWriter(),
+              identity,
+              audit,
+            ),
+        },
         {
           provide: SETTINGS_SERVICE,
           inject: [IDENTITY_SERVICE, AUDIT_SERVICE],

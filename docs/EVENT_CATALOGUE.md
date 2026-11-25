@@ -85,6 +85,10 @@ Failures retry with exponential backoff; after the maximum attempts the event is
 
 Per-aggregate ordering is preserved by `aggregate_id` + monotonically increasing `sequence`; consumers that need strict order process by aggregate. Global ordering is not guaranteed and must not be assumed.
 
+## Customers (P1-LN07)
+
+`CustomerCreated {customerId, partyId}`, `CustomerUpdated {customerId, changed[]}`, `CustomerArchived {customerId}`. Aggregate `Customer`.
+
 ## Settings (P1-LN14)
 
 `SettingChanged {key}`, `ModuleToggled {module, enabled}`.

@@ -42,6 +42,8 @@ const COVERED_TENANT_TABLES = [
   'organization_modules',
   'document_sequences',
   'sequence_counters',
+  'parties',
+  'customers',
 ];
 
 describe.skipIf(!testDatabaseUrl)('tenant isolation (ADR-0003)', () => {

@@ -9,4 +9,5 @@ export * from './registration.js';
 export * from './permissions.js';
 export * from './audit.js';
 export * from './branch.js';
+export * from './customer.js';
 export * from './settings.js';

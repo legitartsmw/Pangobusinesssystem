@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { InviteUserRequest, NewBranch, NewRole } from '@sme/contracts';
 import type {
   BranchDto,
+  CustomerDto,
   CreatedInvitationDto,
   MemberDto,
   OrganizationDto,
@@ -440,6 +441,134 @@ export function BranchesPage() {
               value={name}
               onChange={setName}
               error={errors.name}
+            />
+          </Form>
+        </>
+      )}
+    </section>
+  );
+}
+
+export function CustomersPage() {
+  const { can } = useSession();
+  const [q, setQ] = useState('');
+  const [applied, setApplied] = useState('');
+  const customers = useLoad<CustomerDto[]>(
+    `/api/v1/customers${applied ? `?q=${encodeURIComponent(applied)}` : ''}`,
+  );
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [message, setMessage] = useState('');
+  const [warning, setWarning] = useState('');
+  const manage = can('customers.manage');
+
+  const run = async (action: () => Promise<unknown>) => {
+    try {
+      await action();
+      setMessage('');
+      await customers.reload();
+    } catch (e) {
+      const r = apiErrors(e);
+      setErrors(r.fields);
+      setMessage(r.message);
+    }
+  };
+  const create = () =>
+    run(async () => {
+      const body = {
+        displayName: name,
+        phones: phone ? [phone] : [],
+        email: email || null,
+      };
+      const created = await api<CustomerDto>('POST', '/api/v1/customers', { body });
+      setWarning(
+        created.warnings?.length
+          ? 'Saved. Another customer shares this email or phone number, so check for a duplicate.'
+          : '',
+      );
+      setName('');
+      setPhone('');
+      setEmail('');
+      setErrors({});
+    });
+
+  return (
+    <section>
+      <h1>Customers</h1>
+      {customers.error && <Notice kind="error">{customers.error}</Notice>}
+      {message && <Notice kind="error">{message}</Notice>}
+      {warning && <Notice kind="ok">{warning}</Notice>}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          setApplied(q);
+        }}
+      >
+        <input
+          aria-label="Search customers"
+          placeholder="Search name, phone, email or tax id"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <button type="submit">Search</button>
+      </form>
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Phone</th>
+            <th>Email</th>
+            <th>Terms</th>
+            {manage && <th />}
+          </tr>
+        </thead>
+        <tbody>
+          {customers.data?.map((c) => (
+            <tr key={c.id}>
+              <td>{c.displayName}</td>
+              <td>{c.phones[0] ?? ''}</td>
+              <td>{c.email ?? ''}</td>
+              <td>{c.paymentTermsDays} days</td>
+              {manage && (
+                <td>
+                  <button
+                    type="button"
+                    onClick={() => void run(() => api('POST', `/api/v1/customers/${c.id}/archive`))}
+                  >
+                    Archive
+                  </button>
+                </td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {manage && (
+        <>
+          <h2>New customer</h2>
+          <Form onSubmit={() => void create()} submit="Add customer">
+            <Field
+              label="Name"
+              name="customer-name"
+              value={name}
+              onChange={setName}
+              error={errors.displayName}
+            />
+            <Field
+              label="Phone"
+              name="customer-phone"
+              value={phone}
+              onChange={setPhone}
+              error={errors['phones.0']}
+            />
+            <Field
+              label="Email"
+              name="customer-email"
+              value={email}
+              onChange={setEmail}
+              error={errors.email}
             />
           </Form>
         </>

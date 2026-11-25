@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
 import { AcceptInvitationPage, LoginPage, RegisterPage } from './pages-auth';
-import { BranchesPage, Dashboard, OrgPicker, RolesPage, UsersPage } from './pages-app';
+import {
+  BranchesPage,
+  CustomersPage,
+  Dashboard,
+  OrgPicker,
+  RolesPage,
+  UsersPage,
+} from './pages-app';
 import { SessionProvider, useSession } from './session';
 import { ErrorBoundary } from './ui';
 
@@ -37,6 +44,7 @@ function Shell() {
     { to: '/', label: 'Home', show: true },
     { to: '/users', label: 'People', show: session.can('users.view') },
     { to: '/branches', label: 'Branches', show: session.can('branches.view') },
+    { to: '/customers', label: 'Customers', show: session.can('customers.view') },
     { to: '/roles', label: 'Roles', show: session.can('roles.view') },
   ].filter((item) => item.show);
   const current = session.organizations.find((o) => o.organizationId === session.organizationId);
@@ -44,6 +52,7 @@ function Shell() {
   let page = <Dashboard />;
   if (path === '/users' && session.can('users.view')) page = <UsersPage />;
   else if (path === '/branches' && session.can('branches.view')) page = <BranchesPage />;
+  else if (path === '/customers' && session.can('customers.view')) page = <CustomersPage />;
   else if (path === '/roles' && session.can('roles.view')) page = <RolesPage />;
 
   return (
