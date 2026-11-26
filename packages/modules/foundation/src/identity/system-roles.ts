@@ -46,6 +46,7 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
       'customers.manage',
       'suppliers.view',
       'suppliers.manage',
+      'suppliers.bank.read',
       'products.view',
       'products.manage',
       'sales.view',
@@ -69,7 +70,7 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
   {
     name: 'Accountant',
     description: 'Keeps the books and reads business activity.',
-    permissions: [...VIEW_ALL, 'accounting.post'],
+    permissions: [...VIEW_ALL, 'accounting.post', 'suppliers.bank.read'],
   },
   {
     name: 'Sales',

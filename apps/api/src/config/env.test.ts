@@ -56,4 +56,30 @@ describe('loadEnv', () => {
       expect((error as Error).message).not.toContain('topsecret');
     }
   });
+
+  describe('field encryption keys', () => {
+    const base = { DATABASE_URL: 'postgres://x/y' };
+    const key = `k1:${Buffer.alloc(32, 3).toString('base64')}`;
+    it('uses the public development key outside production', () => {
+      expect(loadEnv(base).FIELD_ENCRYPTION_KEYS).toMatch(/^dev:/);
+    });
+    it('are required in production and must be valid', () => {
+      expect(() => loadEnv({ ...base, NODE_ENV: 'production' })).toThrow(/FIELD_ENCRYPTION_KEYS/);
+      expect(() => loadEnv({ ...base, FIELD_ENCRYPTION_KEYS: 'k1:c2hvcnQ=' })).toThrow(
+        /FIELD_ENCRYPTION_KEYS/,
+      );
+      expect(
+        loadEnv({ ...base, NODE_ENV: 'production', FIELD_ENCRYPTION_KEYS: key })
+          .FIELD_ENCRYPTION_KEYS,
+      ).toBe(key);
+    });
+    it('never echo key material in the error', () => {
+      try {
+        loadEnv({ ...base, FIELD_ENCRYPTION_KEYS: 'k1:bm90LWEta2V5' });
+        expect.unreachable();
+      } catch (error) {
+        expect((error as Error).message).not.toContain('bm90LWEta2V5');
+      }
+    });
+  });
 });

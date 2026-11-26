@@ -1,4 +1,4 @@
-import { CustomerPatch, CustomerQuery, NewCustomer } from '@sme/contracts';
+import { CustomerPatch, CustomerQuery, NewCustomer, PartyRoleRequest } from '@sme/contracts';
 import type {
   CustomerArchivedPayload,
   CustomerCreatedPayload,
@@ -8,12 +8,14 @@ import type {
 } from '@sme/contracts';
 import {
   BusinessRuleViolation,
+  ConflictError,
   NotFoundError,
   ValidationError,
   parseOrThrow,
   uuidv7,
 } from '@sme/kernel';
 import type { OutboxWriter, TenantExecutor } from '@sme/kernel';
+import { maskChanged } from '../audit/diff.js';
 import type { AuditRecord } from '../audit/diff.js';
 import type { AuditService } from '../audit/audit.service.js';
 import type { IdentityService } from '../identity/identity.service.js';
@@ -68,24 +70,7 @@ function auditView(c: CustomerRecord | null): AuditRecord | null {
     legalName: c.legalName,
   };
 }
-function maskPii(
-  before: AuditRecord | null,
-  after: AuditRecord,
-): { before: AuditRecord | null; after: AuditRecord } {
-  const b = before ? { ...before } : null;
-  const a = { ...after };
-  for (const key of PII) {
-    const changed = JSON.stringify(b?.[key]) !== JSON.stringify(a[key]);
-    if (!changed) {
-      if (b) b[key] = '[redacted]';
-      a[key] = '[redacted]';
-    } else {
-      if (b) b[key] = '[redacted: previous value]';
-      a[key] = b ? '[redacted: changed]' : '[redacted: set]';
-    }
-  }
-  return { before: b, after: a };
-}
+const maskPii = (before: AuditRecord | null, after: AuditRecord) => maskChanged(before, after, PII);
 
 export class CustomerService {
   constructor(
@@ -119,9 +104,42 @@ export class CustomerService {
     await this.identity.requirePermission(tx, actorId, 'customers.manage');
     const defaults = await this.parties.orgDefaults(tx);
     const contact = this.parties.normalise(data, defaults);
-    const creditLimitMinor = this.creditLimit(data.creditLimit, defaults);
+    this.creditLimit(data.creditLimit, defaults); // validate before the party is written
 
     const party = await this.parties.create(tx, contact);
+    return this.register(tx, actorId, party, data, defaults);
+  }
+
+  /** Makes an existing party (for example a supplier) a customer too: one party, two roles. */
+  async linkParty(
+    tx: TenantExecutor,
+    actorId: string,
+    partyId: string,
+    input: unknown,
+  ): Promise<CustomerDto> {
+    const data = parseOrThrow(PartyRoleRequest, input);
+    if (data.role !== 'customer') throw new Error('Not a customer role request');
+    await this.identity.requirePermission(tx, actorId, 'customers.manage');
+    const party = await this.parties.find(tx, partyId);
+    if (!party) throw new NotFoundError('The party was not found.');
+    if (await this.repository.findByParty(tx, partyId)) {
+      throw new ConflictError('This party is already a customer.');
+    }
+    return this.register(tx, actorId, party, data, await this.parties.orgDefaults(tx));
+  }
+
+  private async register(
+    tx: TenantExecutor,
+    actorId: string,
+    party: PartyRecord,
+    data: {
+      paymentTermsDays: number;
+      creditLimit: { amount: string; currency: string } | null;
+      tags: string[];
+    },
+    defaults: OrgDefaults,
+  ): Promise<CustomerDto> {
+    const creditLimitMinor = this.creditLimit(data.creditLimit, defaults);
     const customer: Pick<
       CustomerRecord,
       'id' | 'partyId' | 'paymentTermsDays' | 'creditLimitMinor' | 'tags'

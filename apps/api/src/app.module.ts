@@ -22,9 +22,11 @@ import {
   PartyService,
   CustomerRepository,
   CustomerService,
+  SupplierRepository,
+  SupplierService,
 } from '@sme/foundation';
 import type { AuthServiceOptions } from '@sme/foundation';
-import { IdempotencyStore, OutboxWriter } from '@sme/kernel';
+import { FieldCipher, IdempotencyStore, OutboxWriter } from '@sme/kernel';
 import type { Logger } from '@sme/kernel';
 import type { Env } from './config/env.js';
 import { DATABASE, DatabaseService, ENV } from './database/database.service.js';
@@ -64,6 +66,8 @@ import {
 import { SETTINGS_SERVICE } from './settings/settings.tokens.js';
 import { CustomersController } from './customer/customer.controller.js';
 import { CUSTOMER_SERVICE, PARTY_SERVICE } from './customer/customer.tokens.js';
+import { PartiesController, SuppliersController } from './supplier/supplier.controller.js';
+import { SUPPLIER_SERVICE } from './supplier/supplier.tokens.js';
 import { AuditController } from './audit/audit.controller.js';
 import { AUDIT_QUERY_SERVICE, AUDIT_SERVICE } from './audit/audit.tokens.js';
 import { BRANCH_SERVICE } from './branch/branch.tokens.js';
@@ -106,6 +110,8 @@ export class AppModule {
         BranchesController,
         AuditController,
         CustomersController,
+        SuppliersController,
+        PartiesController,
         SettingsController,
         ModulesController,
         DocumentSequencesController,
@@ -173,6 +179,20 @@ export class AppModule {
         },
         { provide: AUDIT_SERVICE, useValue: new AuditService() },
         { provide: PARTY_SERVICE, useValue: new PartyService(new PartyRepository()) },
+        {
+          provide: SUPPLIER_SERVICE,
+          inject: [PARTY_SERVICE, IDENTITY_SERVICE, AUDIT_SERVICE],
+          useFactory: (parties: PartyService, identity: IdentityService, audit: AuditService) =>
+            new SupplierService(
+              new SupplierRepository(),
+              parties,
+              new SettingsRepository(),
+              FieldCipher.fromConfig(env.FIELD_ENCRYPTION_KEYS),
+              new OutboxWriter(),
+              identity,
+              audit,
+            ),
+        },
         {
           provide: CUSTOMER_SERVICE,
           inject: [PARTY_SERVICE, IDENTITY_SERVICE, AUDIT_SERVICE],

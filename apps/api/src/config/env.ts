@@ -1,4 +1,16 @@
+import { FieldCipher } from '@sme/kernel';
 import { z } from 'zod';
+
+/** Public development key. Never used in production (the schema refuses to). */
+const DEV_FIELD_KEYS = `dev:${Buffer.alloc(32, 7).toString('base64')}`;
+const fieldKeysValid = (config: string): boolean => {
+  try {
+    FieldCipher.fromConfig(config);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 const booleanString = z.enum(['true', 'false']).transform((value) => value === 'true');
 
@@ -31,13 +43,28 @@ export const EnvSchema = z
     SESSION_ABSOLUTE_MINUTES: z.coerce.number().int().min(1).max(129_600).default(10_080),
     /** Defaults to true in production. Production must not run with insecure cookies. */
     COOKIE_SECURE: booleanString.optional(),
+    /**
+     * Keys for field-level encryption (bank details): `id:base64key[,id:base64key]`, first key
+     * encrypts. Required in production; development and test use a built-in, public key.
+     */
+    FIELD_ENCRYPTION_KEYS: z.string().min(1).optional(),
     /** Set only behind a trusted reverse proxy so the client IP (login throttling) is real. */
     TRUST_PROXY: booleanString.default(false),
   })
   .transform((env) => ({
     ...env,
     COOKIE_SECURE: env.COOKIE_SECURE ?? env.NODE_ENV === 'production',
+    FIELD_ENCRYPTION_KEYS: env.FIELD_ENCRYPTION_KEYS ?? DEV_FIELD_KEYS,
+    FIELD_KEYS_ARE_DEV_DEFAULT: env.FIELD_ENCRYPTION_KEYS === undefined,
   }))
+  .refine((env) => env.NODE_ENV !== 'production' || !env.FIELD_KEYS_ARE_DEV_DEFAULT, {
+    path: ['FIELD_ENCRYPTION_KEYS'],
+    message: 'is required in production',
+  })
+  .refine((env) => fieldKeysValid(env.FIELD_ENCRYPTION_KEYS), {
+    path: ['FIELD_ENCRYPTION_KEYS'],
+    message: 'must be id:base64(32 bytes), comma-separated',
+  })
   .refine((env) => env.NODE_ENV !== 'production' || env.COOKIE_SECURE, {
     path: ['COOKIE_SECURE'],
     message: 'must be true in production',

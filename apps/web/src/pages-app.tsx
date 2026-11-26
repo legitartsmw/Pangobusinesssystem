@@ -3,6 +3,7 @@ import { InviteUserRequest, NewBranch, NewRole } from '@sme/contracts';
 import type {
   BranchDto,
   CustomerDto,
+  SupplierDto,
   CreatedInvitationDto,
   MemberDto,
   OrganizationDto,
@@ -566,6 +567,134 @@ export function CustomersPage() {
             <Field
               label="Email"
               name="customer-email"
+              value={email}
+              onChange={setEmail}
+              error={errors.email}
+            />
+          </Form>
+        </>
+      )}
+    </section>
+  );
+}
+
+export function SuppliersPage() {
+  const { can } = useSession();
+  const [q, setQ] = useState('');
+  const [applied, setApplied] = useState('');
+  const suppliers = useLoad<SupplierDto[]>(
+    `/api/v1/suppliers${applied ? `?q=${encodeURIComponent(applied)}` : ''}`,
+  );
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [message, setMessage] = useState('');
+  const [warning, setWarning] = useState('');
+  const manage = can('suppliers.manage');
+
+  const run = async (action: () => Promise<unknown>) => {
+    try {
+      await action();
+      setMessage('');
+      await suppliers.reload();
+    } catch (e) {
+      const r = apiErrors(e);
+      setErrors(r.fields);
+      setMessage(r.message);
+    }
+  };
+  const create = () =>
+    run(async () => {
+      const body = {
+        displayName: name,
+        phones: phone ? [phone] : [],
+        email: email || null,
+      };
+      const created = await api<SupplierDto>('POST', '/api/v1/suppliers', { body });
+      setWarning(
+        created.warnings?.length
+          ? 'Saved. Another party shares this email or phone number, so check for a duplicate.'
+          : '',
+      );
+      setName('');
+      setPhone('');
+      setEmail('');
+      setErrors({});
+    });
+
+  return (
+    <section>
+      <h1>Suppliers</h1>
+      {suppliers.error && <Notice kind="error">{suppliers.error}</Notice>}
+      {message && <Notice kind="error">{message}</Notice>}
+      {warning && <Notice kind="ok">{warning}</Notice>}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          setApplied(q);
+        }}
+      >
+        <input
+          aria-label="Search suppliers"
+          placeholder="Search name, phone, email or tax id"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <button type="submit">Search</button>
+      </form>
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Phone</th>
+            <th>Email</th>
+            <th>Lead time</th>
+            {manage && <th />}
+          </tr>
+        </thead>
+        <tbody>
+          {suppliers.data?.map((c) => (
+            <tr key={c.id}>
+              <td>{c.displayName}</td>
+              <td>{c.phones[0] ?? ''}</td>
+              <td>{c.email ?? ''}</td>
+              <td>{c.leadTimeDays} days</td>
+              {manage && (
+                <td>
+                  <button
+                    type="button"
+                    onClick={() => void run(() => api('POST', `/api/v1/suppliers/${c.id}/archive`))}
+                  >
+                    Archive
+                  </button>
+                </td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {manage && (
+        <>
+          <h2>New supplier</h2>
+          <Form onSubmit={() => void create()} submit="Add supplier">
+            <Field
+              label="Name"
+              name="supplier-name"
+              value={name}
+              onChange={setName}
+              error={errors.displayName}
+            />
+            <Field
+              label="Phone"
+              name="supplier-phone"
+              value={phone}
+              onChange={setPhone}
+              error={errors['phones.0']}
+            />
+            <Field
+              label="Email"
+              name="supplier-email"
               value={email}
               onChange={setEmail}
               error={errors.email}

@@ -39,3 +39,26 @@ export function diffRecords(
   }
   return { before: redact(b), after: redact(a) };
 }
+
+/**
+ * For personal or secret fields: unchanged ones become `[redacted]` on both sides (so the diff drops
+ * them), changed ones become a marker that says something changed but never what it was.
+ */
+export function maskChanged(
+  before: AuditRecord | null,
+  after: AuditRecord,
+  keys: readonly string[],
+): { before: AuditRecord | null; after: AuditRecord } {
+  const b = before ? { ...before } : null;
+  const a = { ...after };
+  for (const key of keys) {
+    if (JSON.stringify(b?.[key]) === JSON.stringify(a[key])) {
+      if (b) b[key] = '[redacted]';
+      a[key] = '[redacted]';
+    } else {
+      if (b) b[key] = '[redacted: previous value]';
+      a[key] = b ? '[redacted: changed]' : '[redacted: set]';
+    }
+  }
+  return { before: b, after: a };
+}

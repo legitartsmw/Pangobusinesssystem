@@ -1,5 +1,6 @@
 // Platform kernel: framework-free primitives shared by every module (ADR-0001, ADR-0006).
 // Tenant context arrives in P1-LN04.
+export * from './field-cipher.js';
 export * from './backoff.js';
 export * from './clock.js';
 export * from './errors.js';

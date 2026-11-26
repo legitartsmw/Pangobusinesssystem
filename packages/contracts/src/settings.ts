@@ -23,6 +23,22 @@ export const SETTINGS = {
     schema: z.record(z.string().min(1).max(40), z.number().min(0)),
     default: {} as unknown,
   },
+  /** Regular expression an account number must match; the default accepts any plausible account. */
+  bank_account_pattern: {
+    schema: z
+      .string()
+      .min(1)
+      .max(100)
+      .refine((p) => {
+        try {
+          new RegExp(p);
+          return true;
+        } catch {
+          return false;
+        }
+      }, 'Not a valid regular expression.'),
+    default: '^[A-Za-z0-9 -]{4,34}$' as unknown,
+  },
   notifications: {
     schema: z.strictObject({
       email: z.boolean(),

@@ -49,6 +49,7 @@ Every route declares exactly one access rule: `@Public()`, `@AuthenticatedOnly()
 ## 5. Audit
 - `audit_events` append-only: actor type (user, system, automation, ai_approved), actor id, entity, action, before/after, request id, IP, user agent.
 - Ledger and stock tables carry `created_by`, `origin`, `request_id`; automation runs have `rule_run_id` and the authorising user/rule owner.
+- Field encryption: sensitive fields (supplier bank details) are encrypted in the application with AES-256-GCM (`FieldCipher`). Keys come from `FIELD_ENCRYPTION_KEYS` (`id:base64`, first key encrypts, all decrypt; generate with `openssl rand -base64 32`), live only in the platform secret store, and are required in production. Ciphertext is bound to organisation and record. To rotate: add a new key first in the list, deploy, re-encrypt rows where `needsRotation` is true (job pending), then drop the old key. Losing every key makes the encrypted fields unrecoverable.
 - Audit rows cannot be updated or deleted by the application role, nor by any role (trigger). Rows are written in the same transaction as the change; permission denials are written in their own. Origin (request id, IP, user agent) comes from the request context. Keys named like password/token/secret/hash are never stored. `audit.read` (Owner, Admin) gates the query API. Auth events (login, password change) are still structured log lines.
 
 ## 6. Data protection

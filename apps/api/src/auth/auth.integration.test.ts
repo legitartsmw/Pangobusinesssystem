@@ -9,6 +9,7 @@ import { DATABASE } from '../database/database.service.js';
 import type { Database } from '../database/database.service.js';
 import { createFreshDatabase, testDatabaseUrl } from '../testing/database.testkit.js';
 import type { TestDatabase } from '../testing/database.testkit.js';
+const PROD_KEYS = `p1:${Buffer.alloc(32, 9).toString('base64')}`;
 import { AUTH_SERVICE } from './auth.tokens.js';
 
 const ORIGIN = 'http://app.test';
@@ -125,10 +126,19 @@ describe.skipIf(!testDatabaseUrl)('authentication over HTTP', () => {
 
     it('marks the cookie Secure when configured (always in production)', async () => {
       expect(
-        loadEnv({ NODE_ENV: 'production', DATABASE_URL: 'postgres://x/y' }).COOKIE_SECURE,
+        loadEnv({
+          NODE_ENV: 'production',
+          DATABASE_URL: 'postgres://x/y',
+          FIELD_ENCRYPTION_KEYS: PROD_KEYS,
+        }).COOKIE_SECURE,
       ).toBe(true);
       expect(() =>
-        loadEnv({ NODE_ENV: 'production', DATABASE_URL: 'postgres://x/y', COOKIE_SECURE: 'false' }),
+        loadEnv({
+          NODE_ENV: 'production',
+          DATABASE_URL: 'postgres://x/y',
+          COOKIE_SECURE: 'false',
+          FIELD_ENCRYPTION_KEYS: PROD_KEYS,
+        }),
       ).toThrow(/COOKIE_SECURE/);
     });
 

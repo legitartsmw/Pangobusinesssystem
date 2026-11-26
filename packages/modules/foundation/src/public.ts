@@ -95,3 +95,8 @@ export { normaliseEmail, normalisePhone, normaliseTaxId } from './party/normalis
 export { CustomerRepository } from './customer/customer.repository.js';
 export type { CustomerRecord } from './customer/customer.repository.js';
 export { CustomerService, toCustomerDto } from './customer/customer.service.js';
+
+// Suppliers (P1-LN08)
+export { SupplierRepository } from './supplier/supplier.repository.js';
+export type { SupplierRecord } from './supplier/supplier.repository.js';
+export { SupplierService } from './supplier/supplier.service.js';

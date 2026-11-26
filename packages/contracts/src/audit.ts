@@ -12,6 +12,7 @@ export const AUDIT_ENTITY_TYPES = [
   'sequence',
   'party',
   'customer',
+  'supplier',
 ] as const;
 export const AUDIT_ACTIONS = [
   'created',

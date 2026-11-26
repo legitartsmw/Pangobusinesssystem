@@ -143,6 +143,7 @@ describe.skipIf(!testDatabaseUrl)('settings, modules and numbering (P1-LN14)', (
       }>;
       expect(list.map((s) => s.key).sort()).toEqual([
         'approval_thresholds',
+        'bank_account_pattern',
         'date_format',
         'default_tax_class',
         'notifications',

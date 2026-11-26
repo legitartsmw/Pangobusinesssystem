@@ -18,7 +18,7 @@ Client (PWA) ─▶ CDN/static host ─▶ API service (Node, N instances)
 `local` → `ci` → `staging` → `production`. Same image promoted unchanged; configuration via environment variables. Database migrations run as a separate release step with the `migrator` role before new application instances start. Migrations are backward compatible with the previous app version (expand/contract) so rollbacks are safe.
 
 ## 3. Configuration (names only)
-`DATABASE_URL`, `DATABASE_MIGRATOR_URL`, `SESSION_SECRET`, `ENCRYPTION_KEY`, `APP_BASE_URL`, `CORS_ORIGINS`, `OBJECT_STORAGE_*`, `SMTP_*`/`EMAIL_PROVIDER_*`, `SMS_PROVIDER_*`, `LOG_LEVEL`, `SENTRY_DSN` (optional). Secrets come from the platform secret store.
+`DATABASE_URL`, `DATABASE_MIGRATOR_URL`, `SESSION_SECRET`, `FIELD_ENCRYPTION_KEYS`, `APP_BASE_URL`, `CORS_ORIGINS`, `OBJECT_STORAGE_*`, `SMTP_*`/`EMAIL_PROVIDER_*`, `SMS_PROVIDER_*`, `LOG_LEVEL`, `SENTRY_DSN` (optional). Secrets come from the platform secret store.
 
 Authentication settings (all optional, defaults shown in `.env.example`): `APP_ORIGINS` (browser origins allowed to call the API with cookies, comma-separated; set to the real web origin), `SESSION_IDLE_MINUTES`, `SESSION_ABSOLUTE_MINUTES`, `COOKIE_SECURE` (must be true in production; the API refuses to start otherwise) and `TRUST_PROXY` (set to `true` only behind a trusted reverse proxy, otherwise login throttling sees the proxy's address for every client).
 

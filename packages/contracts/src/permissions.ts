@@ -12,6 +12,7 @@ export const PERMISSIONS = {
   CUSTOMERS_MANAGE: 'customers.manage',
   SUPPLIERS_VIEW: 'suppliers.view',
   SUPPLIERS_MANAGE: 'suppliers.manage',
+  SUPPLIERS_BANK_READ: 'suppliers.bank.read',
   PRODUCTS_VIEW: 'products.view',
   PRODUCTS_MANAGE: 'products.manage',
   SALES_VIEW: 'sales.view',
