@@ -1,3 +1,4 @@
+import type { UnitService } from '../catalogue/unit.service.js';
 import type { BranchService } from '../branch/branch.service.js';
 import { RegisterOrganizationRequest } from '@sme/contracts';
 import type { OrganizationRegisteredPayload } from '@sme/contracts';
@@ -24,6 +25,7 @@ export class RegistrationService {
     private readonly auth: AuthService,
     private readonly outbox: OutboxWriter,
     private readonly branches: BranchService,
+    private readonly units: UnitService,
     private readonly newId: () => string = uuidv7,
   ) {}
 
@@ -51,6 +53,7 @@ export class RegistrationService {
       const organization = await this.organizations.create(orgTx, data.organization);
       const membershipId = await this.identity.bootstrapOwner(orgTx, userId);
       await this.branches.bootstrapHeadOffice(orgTx, userId, membershipId);
+      await this.units.seedDefaults(orgTx);
       const payload: OrganizationRegisteredPayload = {
         organizationId,
         ownerUserId: userId,

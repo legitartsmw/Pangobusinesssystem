@@ -24,6 +24,9 @@ import {
   CustomerService,
   SupplierRepository,
   SupplierService,
+  CatalogueRepository,
+  CatalogueService,
+  UnitService,
 } from '@sme/foundation';
 import type { AuthServiceOptions } from '@sme/foundation';
 import { FieldCipher, IdempotencyStore, OutboxWriter } from '@sme/kernel';
@@ -68,6 +71,12 @@ import { CustomersController } from './customer/customer.controller.js';
 import { CUSTOMER_SERVICE, PARTY_SERVICE } from './customer/customer.tokens.js';
 import { PartiesController, SuppliersController } from './supplier/supplier.controller.js';
 import { SUPPLIER_SERVICE } from './supplier/supplier.tokens.js';
+import {
+  CategoriesController,
+  ProductsController,
+  UnitsController,
+} from './catalogue/catalogue.controller.js';
+import { CATALOGUE_SERVICE, UNIT_SERVICE } from './catalogue/catalogue.tokens.js';
 import { AuditController } from './audit/audit.controller.js';
 import { AUDIT_QUERY_SERVICE, AUDIT_SERVICE } from './audit/audit.tokens.js';
 import { BRANCH_SERVICE } from './branch/branch.tokens.js';
@@ -111,6 +120,9 @@ export class AppModule {
         AuditController,
         CustomersController,
         SuppliersController,
+        ProductsController,
+        CategoriesController,
+        UnitsController,
         PartiesController,
         SettingsController,
         ModulesController,
@@ -180,6 +192,18 @@ export class AppModule {
         { provide: AUDIT_SERVICE, useValue: new AuditService() },
         { provide: PARTY_SERVICE, useValue: new PartyService(new PartyRepository()) },
         {
+          provide: UNIT_SERVICE,
+          inject: [IDENTITY_SERVICE, AUDIT_SERVICE],
+          useFactory: (identity: IdentityService, audit: AuditService) =>
+            new UnitService(new CatalogueRepository(), identity, audit),
+        },
+        {
+          provide: CATALOGUE_SERVICE,
+          inject: [IDENTITY_SERVICE, AUDIT_SERVICE],
+          useFactory: (identity: IdentityService, audit: AuditService) =>
+            new CatalogueService(new CatalogueRepository(), new OutboxWriter(), identity, audit),
+        },
+        {
           provide: SUPPLIER_SERVICE,
           inject: [PARTY_SERVICE, IDENTITY_SERVICE, AUDIT_SERVICE],
           useFactory: (parties: PartyService, identity: IdentityService, audit: AuditService) =>
@@ -224,13 +248,20 @@ export class AppModule {
         },
         {
           provide: REGISTRATION_SERVICE,
-          inject: [AUTH_SERVICE, IDENTITY_SERVICE, ORGANIZATION_SERVICE, BRANCH_SERVICE],
+          inject: [
+            AUTH_SERVICE,
+            IDENTITY_SERVICE,
+            ORGANIZATION_SERVICE,
+            BRANCH_SERVICE,
+            UNIT_SERVICE,
+          ],
           useFactory: (
             auth: AuthService,
             identity: IdentityService,
             orgs: OrganizationService,
             branches: BranchService,
-          ) => new RegistrationService(orgs, identity, auth, new OutboxWriter(), branches),
+            units: UnitService,
+          ) => new RegistrationService(orgs, identity, auth, new OutboxWriter(), branches, units),
         },
         {
           provide: REGISTRATION_LIMIT,

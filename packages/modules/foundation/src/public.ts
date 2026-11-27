@@ -100,3 +100,10 @@ export { CustomerService, toCustomerDto } from './customer/customer.service.js';
 export { SupplierRepository } from './supplier/supplier.repository.js';
 export type { SupplierRecord } from './supplier/supplier.repository.js';
 export { SupplierService } from './supplier/supplier.service.js';
+
+// Catalogue: units, categories, products (P1-LN09)
+export { CatalogueRepository } from './catalogue/catalogue.repository.js';
+export type { ProductRecord } from './catalogue/catalogue.repository.js';
+export { CatalogueService, toProductDto } from './catalogue/catalogue.service.js';
+export { UnitService, DEFAULT_UNITS, DEFAULT_CONVERSIONS } from './catalogue/unit.service.js';
+export { divideDecimal, multiplyDecimal } from './catalogue/decimal.js';

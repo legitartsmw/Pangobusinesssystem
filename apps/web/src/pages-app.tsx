@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { InviteUserRequest, NewBranch, NewRole } from '@sme/contracts';
 import type {
   BranchDto,
+  ProductDto,
+  UnitDto,
   CustomerDto,
   SupplierDto,
   CreatedInvitationDto,
@@ -698,6 +700,145 @@ export function SuppliersPage() {
               value={email}
               onChange={setEmail}
               error={errors.email}
+            />
+          </Form>
+        </>
+      )}
+    </section>
+  );
+}
+
+export function ProductsPage() {
+  const { can } = useSession();
+  const [q, setQ] = useState('');
+  const [applied, setApplied] = useState('');
+  const products = useLoad<ProductDto[]>(
+    `/api/v1/products${applied ? `?q=${encodeURIComponent(applied)}` : ''}`,
+  );
+  const units = useLoad<UnitDto[]>('/api/v1/units');
+  const [sku, setSku] = useState('');
+  const [name, setName] = useState('');
+  const [kind, setKind] = useState<'good' | 'service'>('good');
+  const [barcode, setBarcode] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [message, setMessage] = useState('');
+  const manage = can('products.manage');
+
+  const run = async (action: () => Promise<unknown>) => {
+    try {
+      await action();
+      setMessage('');
+      await products.reload();
+    } catch (e) {
+      const r = apiErrors(e);
+      setErrors(r.fields);
+      setMessage(r.message);
+    }
+  };
+  const create = () =>
+    run(async () => {
+      const piece = units.data?.find((u) => u.code === (kind === 'service' ? 'hour' : 'piece'));
+      await api('POST', '/api/v1/products', {
+        body: {
+          sku,
+          name,
+          kind,
+          baseUnitId: piece?.id,
+          trackStock: kind === 'good',
+          barcodes: barcode ? [barcode] : [],
+        },
+      });
+      setSku('');
+      setName('');
+      setBarcode('');
+      setErrors({});
+    });
+
+  return (
+    <section>
+      <h1>Products</h1>
+      {products.error && <Notice kind="error">{products.error}</Notice>}
+      {message && <Notice kind="error">{message}</Notice>}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          setApplied(q);
+        }}
+      >
+        <input
+          aria-label="Search products"
+          placeholder="Search name, SKU or barcode"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <button type="submit">Search</button>
+      </form>
+      <table>
+        <thead>
+          <tr>
+            <th>SKU</th>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Price</th>
+            {manage && <th />}
+          </tr>
+        </thead>
+        <tbody>
+          {products.data?.map((p) => (
+            <tr key={p.id}>
+              <td>{p.sku}</td>
+              <td>{p.name}</td>
+              <td>{p.kind}</td>
+              <td>
+                {p.defaultSalePrice
+                  ? `${p.defaultSalePrice.currency} ${p.defaultSalePrice.amount}`
+                  : ''}
+              </td>
+              {manage && (
+                <td>
+                  <button
+                    type="button"
+                    onClick={() => void run(() => api('POST', `/api/v1/products/${p.id}/archive`))}
+                  >
+                    Archive
+                  </button>
+                </td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {manage && (
+        <>
+          <h2>New product</h2>
+          <Form onSubmit={() => void create()} submit="Add product">
+            <Field
+              label="SKU"
+              name="product-sku"
+              value={sku}
+              onChange={setSku}
+              error={errors.sku}
+            />
+            <Field
+              label="Name"
+              name="product-name"
+              value={name}
+              onChange={setName}
+              error={errors.name}
+            />
+            <label>
+              Type
+              <select value={kind} onChange={(e) => setKind(e.target.value as 'good' | 'service')}>
+                <option value="good">Good (stocked)</option>
+                <option value="service">Service</option>
+              </select>
+            </label>
+            <Field
+              label="Barcode"
+              name="product-barcode"
+              value={barcode}
+              onChange={setBarcode}
+              error={errors.barcodes}
             />
           </Form>
         </>

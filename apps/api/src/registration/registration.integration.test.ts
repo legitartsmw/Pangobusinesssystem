@@ -57,6 +57,9 @@ describe.skipIf(!testDatabaseUrl)('organisation registration', () => {
     expect(await count('users')).toBe(1);
     expect(await count('memberships')).toBe(1);
     expect(await count('roles')).toBe(9);
+    expect(await count('branches')).toBe(1);
+    expect(await count('units')).toBe(8);
+    expect(await count('unit_conversions')).toBe(3);
 
     const helpers = sessionHelpers(app);
     const session = await helpers.signIn('owner1@example.com');

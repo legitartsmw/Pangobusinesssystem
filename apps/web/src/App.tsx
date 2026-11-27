@@ -4,6 +4,7 @@ import {
   BranchesPage,
   CustomersPage,
   SuppliersPage,
+  ProductsPage,
   Dashboard,
   OrgPicker,
   RolesPage,
@@ -47,6 +48,7 @@ function Shell() {
     { to: '/branches', label: 'Branches', show: session.can('branches.view') },
     { to: '/customers', label: 'Customers', show: session.can('customers.view') },
     { to: '/suppliers', label: 'Suppliers', show: session.can('suppliers.view') },
+    { to: '/products', label: 'Products', show: session.can('products.view') },
     { to: '/roles', label: 'Roles', show: session.can('roles.view') },
   ].filter((item) => item.show);
   const current = session.organizations.find((o) => o.organizationId === session.organizationId);
@@ -56,6 +58,7 @@ function Shell() {
   else if (path === '/branches' && session.can('branches.view')) page = <BranchesPage />;
   else if (path === '/customers' && session.can('customers.view')) page = <CustomersPage />;
   else if (path === '/suppliers' && session.can('suppliers.view')) page = <SuppliersPage />;
+  else if (path === '/products' && session.can('products.view')) page = <ProductsPage />;
   else if (path === '/roles' && session.can('roles.view')) page = <RolesPage />;
 
   return (

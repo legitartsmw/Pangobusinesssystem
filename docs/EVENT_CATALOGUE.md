@@ -85,6 +85,10 @@ Failures retry with exponential backoff; after the maximum attempts the event is
 
 Per-aggregate ordering is preserved by `aggregate_id` + monotonically increasing `sequence`; consumers that need strict order process by aggregate. Global ordering is not guaranteed and must not be assumed.
 
+## Products (P1-LN09)
+
+`ProductCreated {productId, sku}`, `ProductUpdated {productId, changed[]}`, `ProductArchived {productId}`. Aggregate `Product`.
+
 ## Suppliers (P1-LN08)
 
 `SupplierCreated {supplierId, partyId}`, `SupplierUpdated {supplierId, changed[]}` (bank changes appear as `bankDetails`, never with values), `SupplierArchived {supplierId}`.
