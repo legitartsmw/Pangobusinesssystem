@@ -61,6 +61,16 @@ export async function createApp(
     .getInstance()
     .addHook('onRequest', (request, reply, done) => {
       void reply.header('x-request-id', request.id);
+      // API responses are data for one signed-in user: never cached, never sniffed, never framed.
+      void reply
+        .header('cache-control', 'no-store')
+        .header('x-content-type-options', 'nosniff')
+        .header('referrer-policy', 'no-referrer')
+        .header('x-frame-options', 'DENY')
+        .header('content-security-policy', "default-src 'none'; frame-ancestors 'none'");
+      if (env.NODE_ENV === 'production') {
+        void reply.header('strict-transport-security', 'max-age=31536000; includeSubDomains');
+      }
       runWithRequestContext(
         {
           requestId: request.id,

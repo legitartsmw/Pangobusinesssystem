@@ -214,6 +214,9 @@ export class BranchService {
   }
 
   async branchesOfMembership(tx: TenantExecutor, membershipId: string): Promise<string[]> {
+    if (!(await this.repository.findMembership(tx, membershipId))) {
+      throw new NotFoundError('The user was not found.');
+    }
     return this.repository.branchIdsOfMembership(tx, membershipId);
   }
 

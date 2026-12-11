@@ -9,6 +9,7 @@ import type { Database } from '../database/database.service.js';
 import { idParam } from '../identity/identity.mappers.js';
 import { RequiresTenant } from '../tenancy/requires-tenant.decorator.js';
 import { CUSTOMER_SERVICE } from './customer.tokens.js';
+import { Idempotent } from '../idempotency/idempotent.decorator.js';
 
 @Controller('api/v1/customers')
 @RequiresTenant()
@@ -36,6 +37,7 @@ export class CustomersController {
 
   @RequirePermission(PERMISSIONS.CUSTOMERS_MANAGE)
   @Post()
+  @Idempotent({ required: false })
   create(@Body() body: unknown, @CurrentAuth() auth: AuthenticatedSession): Promise<CustomerDto> {
     return this.customers.create(this.db.tenantExecutor(), auth.userId, body);
   }

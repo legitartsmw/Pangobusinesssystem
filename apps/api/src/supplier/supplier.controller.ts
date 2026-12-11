@@ -10,6 +10,7 @@ import type { Database } from '../database/database.service.js';
 import { idParam } from '../identity/identity.mappers.js';
 import { RequiresTenant } from '../tenancy/requires-tenant.decorator.js';
 import { SUPPLIER_SERVICE } from './supplier.tokens.js';
+import { Idempotent } from '../idempotency/idempotent.decorator.js';
 
 @Controller('api/v1/suppliers')
 @RequiresTenant()
@@ -36,6 +37,7 @@ export class SuppliersController {
 
   @RequirePermission(PERMISSIONS.SUPPLIERS_MANAGE)
   @Post()
+  @Idempotent({ required: false })
   create(@Body() body: unknown, @CurrentAuth() auth: AuthenticatedSession): Promise<SupplierDto> {
     return this.suppliers.create(this.db.tenantExecutor(), auth.userId, body);
   }

@@ -99,6 +99,7 @@ export class RolesController extends IdentityControllerBase {
 
   @RequirePermission(PERMISSIONS.ROLES_MANAGE)
   @Post()
+  @Idempotent({ required: false })
   async create(@Body() body: unknown, @CurrentAuth() auth: AuthenticatedSession): Promise<RoleDto> {
     const tx = this.db.tenantExecutor();
     return toRoleDto(await this.identity.createRole(tx, auth.userId, body));

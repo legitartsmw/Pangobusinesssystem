@@ -50,3 +50,13 @@ Lint + typecheck → unit → boundary and RLS policy checks → integration (Po
 
 ## 7. Test data
 Factories build valid organisations, branches, users and catalogues per test; each test runs in its own tenant to prove isolation by construction. Fixtures for Malawi VAT and MWK rounding are data-driven and marked "to be verified by an accountant".
+
+## 8. Results appendix: Phase 1 acceptance (2026-12-11)
+| Master-prompt bullet | Named tests |
+|---|---|
+| Tenant isolation | `tenant-isolation.integration.test.ts`; acceptance A (generated probe per id route, list routes) and B (schema inventory) |
+| Permission enforcement | `authz.integration.test.ts` (role x route matrix, 401 inventory); acceptance A |
+| Shared entity referencing and traceability | party/supplier/customer tests; acceptance C (events, idempotent retry) and D (audit) |
+| Validation and API security | acceptance E (headers, CSRF, mass assignment) and F (boundaries) |
+
+Gate: 43 files, 459 tests, `pnpm audit --prod` clean. Browser journey (`tools/e2e/journey.mjs`): 7/7 PASS. Not run: OWASP ZAP baseline, Lighthouse, E2E in CI.

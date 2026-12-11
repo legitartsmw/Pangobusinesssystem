@@ -9,6 +9,7 @@ import type { Database } from '../database/database.service.js';
 import { idParam } from '../identity/identity.mappers.js';
 import { RequiresTenant } from '../tenancy/requires-tenant.decorator.js';
 import { CATALOGUE_SERVICE, UNIT_SERVICE } from './catalogue.tokens.js';
+import { Idempotent } from '../idempotency/idempotent.decorator.js';
 
 @Controller('api/v1/products')
 @RequiresTenant()
@@ -45,6 +46,7 @@ export class ProductsController {
 
   @RequirePermission(PERMISSIONS.PRODUCTS_MANAGE)
   @Post()
+  @Idempotent({ required: false })
   create(@Body() body: unknown, @CurrentAuth() auth: AuthenticatedSession): Promise<ProductDto> {
     return this.catalogue.create(this.db.tenantExecutor(), auth.userId, body);
   }
@@ -83,6 +85,7 @@ export class CategoriesController {
 
   @RequirePermission(PERMISSIONS.PRODUCTS_MANAGE)
   @Post()
+  @Idempotent({ required: false })
   create(@Body() body: unknown, @CurrentAuth() auth: AuthenticatedSession): Promise<CategoryNode> {
     return this.catalogue.createCategory(this.db.tenantExecutor(), auth.userId, body);
   }
@@ -114,6 +117,7 @@ export class UnitsController {
 
   @RequirePermission(PERMISSIONS.PRODUCTS_MANAGE)
   @Post()
+  @Idempotent({ required: false })
   create(@Body() body: unknown, @CurrentAuth() auth: AuthenticatedSession): Promise<UnitDto> {
     return this.units.create(this.db.tenantExecutor(), auth.userId, body);
   }
