@@ -15,3 +15,6 @@
 
 ## Consequences
 Auditable books suitable for statutory reporting; reversals are visible and attributable; more rows than an overwrite model, which is the point.
+
+## Addendum (P2-LN01): account roles
+The role catalogue is code (`ACCOUNT_ROLES` in contracts: allowed account types and whether a role may be narrowed by branch or product category); the mapping is per-organisation data. Resolution picks the most specific active mapping and fails with `account_role_unmapped` instead of falling back, so a missing mapping surfaces at posting time rather than as a wrong ledger. Starting charts are data (`CHART_TEMPLATES`) applied only to an empty chart. Finance code lives in `@sme/finance`, which may depend on foundation and nothing else (ADR-0011).

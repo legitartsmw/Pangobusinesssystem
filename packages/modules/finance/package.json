@@ -8,5 +8,10 @@
   "scripts": {
     "build": "tsc -b",
     "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "@sme/contracts": "workspace:*",
+    "@sme/foundation": "workspace:*",
+    "@sme/kernel": "workspace:*"
   }
 }

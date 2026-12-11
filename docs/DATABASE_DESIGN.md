@@ -110,8 +110,8 @@ Source documents (sales, GRNs, adjustments, ...) link to their effects by `(sour
 
 ## 5. Finance tables (Phase 2)
 
-- `accounts` (code, name, type asset|liability|equity|income|expense, normal_side, parent_id, is_control, system_role?)
-- `account_mappings` (role → account per organisation, optionally per branch or product category)
+- `accounts` (migration 0013: code unique case-insensitively, name, type, `normal_side` generated from type, parent_id, is_postable, is_control, status). Roles live in `account_mappings`, not on the account.
+- `account_mappings` (migration 0013: role → account per organisation, optionally narrowed to a branch and/or product category; one row per role and scope; most specific wins)
 - `fiscal_years`, `fiscal_periods` (status open|closed|locked)
 - `journal_entries` (entry_no, date, period_id, source_type, source_id, purpose, reversal_of, status posted, origin, created_by) with unique `(organization_id, source_type, source_id, purpose)` where `reversal_of IS NULL`
 - `journal_lines` (entry_id, account_id, debit, credit, currency, party_id?, cost_centre_id?, branch_id, memo) with `CHECK (debit >= 0 AND credit >= 0 AND (debit = 0 OR credit = 0))`

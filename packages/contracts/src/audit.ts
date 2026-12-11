@@ -16,6 +16,8 @@ export const AUDIT_ENTITY_TYPES = [
   'product',
   'category',
   'unit',
+  'account',
+  'account_mapping',
 ] as const;
 export const AUDIT_ACTIONS = [
   'created',
@@ -28,6 +30,9 @@ export const AUDIT_ACTIONS = [
   'revoked',
   'accepted',
   'permission_denied',
+  'mapped',
+  'unmapped',
+  'template_applied',
 ] as const;
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

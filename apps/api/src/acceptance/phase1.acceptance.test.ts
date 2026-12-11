@@ -108,6 +108,13 @@ describe.skipIf(!testDatabaseUrl)('Phase 1 acceptance', () => {
         }),
       )
     ).id;
+    await must(call(a, 'PUT', '/api/v1/modules/accounting', { enabled: true }), 200);
+    ids.accounts = (
+      await must(
+        call(a, 'POST', '/api/v1/accounts', { code: 'ACC1', name: 'Alpha Account', type: 'asset' }),
+      )
+    ).id;
+    await must(call(b, 'PUT', '/api/v1/modules/accounting', { enabled: true }), 200);
     ids.parties = (
       await admin.query<{ party_id: string }>('SELECT party_id FROM customers WHERE id = $1', [
         ids.customers,
@@ -155,6 +162,8 @@ describe.skipIf(!testDatabaseUrl)('Phase 1 acceptance', () => {
       '/api/v1/customers/:id/archive': { key: 'customers' },
       '/api/v1/suppliers/:id/archive': { key: 'suppliers' },
       '/api/v1/products/:id/archive': { key: 'products' },
+      '/api/v1/accounts/:id': { key: 'accounts', body: { name: 'HACKED' } },
+      '/api/v1/accounts/:id/archive': { key: 'accounts' },
     });
     const idRoutes = () =>
       (routes ?? []).filter((r) => r.kind !== 'public' && /:id\b/.test(r.path));

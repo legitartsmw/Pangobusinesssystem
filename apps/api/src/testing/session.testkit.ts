@@ -57,5 +57,35 @@ export function sessionHelpers(app: NestFastifyApplication) {
     return { response, session: next };
   };
 
-  return { createUser, signIn, switchTo };
+  /** Registers an organisation through the public endpoint and returns its owner's session. */
+  const registerOrganization = async (
+    email: string,
+    name: string,
+  ): Promise<{ session: TestSession; organizationId: string }> => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/public/organizations',
+      headers: { 'idempotency-key': crypto.randomUUID() },
+      payload: {
+        organization: { name, legalName: `${name} Ltd`, countryCode: 'MW' },
+        owner: { email, password: TEST_PASSWORD },
+        acceptTerms: true,
+      },
+    });
+    if (res.statusCode !== 202)
+      throw new Error(`registration failed: ${res.statusCode} ${res.body}`);
+    const session = await signIn(email);
+    const orgs = (
+      await app.inject({
+        method: 'GET',
+        url: '/api/v1/auth/organizations',
+        headers: session.headers,
+      })
+    ).json() as { organizationId: string }[];
+    const organizationId = orgs[0]?.organizationId as string;
+    const switched = await switchTo(session, organizationId);
+    return { session: switched.session as TestSession, organizationId };
+  };
+
+  return { createUser, signIn, switchTo, registerOrganization };
 }

@@ -28,6 +28,7 @@ export const PERMISSIONS = {
   PURCHASING_APPROVE: 'purchasing.approve',
   ACCOUNTING_VIEW: 'accounting.view',
   ACCOUNTING_POST: 'accounting.post',
+  ACCOUNTING_ACCOUNTS_MANAGE: 'accounting.accounts.manage',
   HR_VIEW: 'hr.view',
   HR_MANAGE: 'hr.manage',
   REPORTS_VIEW: 'reports.view',

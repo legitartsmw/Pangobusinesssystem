@@ -160,6 +160,12 @@ describe.skipIf(!testDatabaseUrl)('permission enforcement', () => {
       const signedIn = await helpers.signIn(email);
       sessions.set(role.name, (await helpers.switchTo(signedIn, orgId)).session as TestSession);
     }
+    // Module-gated routes answer 403 to everyone while their module is off; the matrix is about roles.
+    await admin.query(
+      `INSERT INTO organization_modules (organization_id, module, enabled) VALUES ($1, 'accounting', true)
+       ON CONFLICT (organization_id, module) DO UPDATE SET enabled = true`,
+      [orgId],
+    );
   });
   afterAll(async () => {
     await admin?.end();

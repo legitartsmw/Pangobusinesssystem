@@ -17,6 +17,9 @@
     },
     {
       "path": "../../packages/modules/foundation"
+    },
+    {
+      "path": "../../packages/modules/finance"
     }
   ]
 }

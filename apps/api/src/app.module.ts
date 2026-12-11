@@ -77,6 +77,13 @@ import {
   UnitsController,
 } from './catalogue/catalogue.controller.js';
 import { CATALOGUE_SERVICE, UNIT_SERVICE } from './catalogue/catalogue.tokens.js';
+import { AccountRepository, AccountService } from '@sme/finance';
+import {
+  AccountRolesController,
+  AccountsController,
+  ChartTemplatesController,
+} from './accounting/accounting.controller.js';
+import { ACCOUNT_SERVICE } from './accounting/accounting.tokens.js';
 import { AuditController } from './audit/audit.controller.js';
 import { AUDIT_QUERY_SERVICE, AUDIT_SERVICE } from './audit/audit.tokens.js';
 import { BRANCH_SERVICE } from './branch/branch.tokens.js';
@@ -123,6 +130,9 @@ export class AppModule {
         ProductsController,
         CategoriesController,
         UnitsController,
+        AccountsController,
+        AccountRolesController,
+        ChartTemplatesController,
         PartiesController,
         SettingsController,
         ModulesController,
@@ -196,6 +206,12 @@ export class AppModule {
           inject: [IDENTITY_SERVICE, AUDIT_SERVICE],
           useFactory: (identity: IdentityService, audit: AuditService) =>
             new UnitService(new CatalogueRepository(), identity, audit),
+        },
+        {
+          provide: ACCOUNT_SERVICE,
+          inject: [IDENTITY_SERVICE, AUDIT_SERVICE],
+          useFactory: (identity: IdentityService, audit: AuditService) =>
+            new AccountService(new AccountRepository(), new OutboxWriter(), identity, audit),
         },
         {
           provide: CATALOGUE_SERVICE,

@@ -21,6 +21,7 @@
     "@nestjs/platform-fastify": "^12.5.0",
     "@node-rs/argon2": "^2.2.2",
     "@sme/contracts": "workspace:*",
+    "@sme/finance": "workspace:*",
     "@sme/foundation": "workspace:*",
     "@sme/kernel": "workspace:*",
     "fastify": "^5.12.8",
