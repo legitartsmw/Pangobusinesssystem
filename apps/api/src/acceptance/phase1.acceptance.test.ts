@@ -115,6 +115,9 @@ describe.skipIf(!testDatabaseUrl)('Phase 1 acceptance', () => {
       )
     ).id;
     await must(call(b, 'PUT', '/api/v1/modules/accounting', { enabled: true }), 200);
+    ids.periods = (
+      await must(call(a, 'POST', '/api/v1/fiscal-years', { startDate: '2026-01-01' }))
+    ).periods[0].id;
     ids.parties = (
       await admin.query<{ party_id: string }>('SELECT party_id FROM customers WHERE id = $1', [
         ids.customers,
@@ -164,6 +167,12 @@ describe.skipIf(!testDatabaseUrl)('Phase 1 acceptance', () => {
       '/api/v1/products/:id/archive': { key: 'products' },
       '/api/v1/accounts/:id': { key: 'accounts', body: { name: 'HACKED' } },
       '/api/v1/accounts/:id/archive': { key: 'accounts' },
+      '/api/v1/fiscal-periods/:id/close': { key: 'periods' },
+      '/api/v1/fiscal-periods/:id/lock': { key: 'periods' },
+      '/api/v1/fiscal-periods/:id/reopen': {
+        key: 'periods',
+        body: { reason: 'Trying to reopen a foreign period' },
+      },
     });
     const idRoutes = () =>
       (routes ?? []).filter((r) => r.kind !== 'public' && /:id\b/.test(r.path));

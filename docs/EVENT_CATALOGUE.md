@@ -85,6 +85,10 @@ Failures retry with exponential backoff; after the maximum attempts the event is
 
 Per-aggregate ordering is preserved by `aggregate_id` + monotonically increasing `sequence`; consumers that need strict order process by aggregate. Global ordering is not guaranteed and must not be assumed.
 
+## Fiscal periods (P2-LN02)
+
+`FiscalYearCreated {fiscalYearId, name}` (aggregate `FiscalYear`); `PeriodClosed`, `PeriodLocked {periodId, name}`, `PeriodReopened {periodId, name, reason}` (aggregate `FiscalPeriod`).
+
 ## Chart of accounts (P2-LN01)
 
 `AccountCreated {accountId, code}`, `AccountUpdated {accountId, changed[]}`, `AccountArchived {accountId}` (aggregate `Account`); `AccountRoleMapped {role, accountId|null}` (aggregate `AccountMapping`, null on unmap); `ChartTemplateApplied {templateId, accounts}` (aggregate `ChartOfAccounts`, id = organisation).

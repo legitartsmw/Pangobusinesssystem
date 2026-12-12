@@ -52,6 +52,9 @@ const COVERED_TENANT_TABLES = [
   'product_barcodes',
   'accounts',
   'account_mappings',
+  'fiscal_years',
+  'fiscal_periods',
+  'period_reopenings',
 ];
 
 describe.skipIf(!testDatabaseUrl)('tenant isolation (ADR-0003)', () => {
