@@ -77,14 +77,29 @@ import {
   UnitsController,
 } from './catalogue/catalogue.controller.js';
 import { CATALOGUE_SERVICE, UNIT_SERVICE } from './catalogue/catalogue.tokens.js';
-import { AccountRepository, AccountService, PeriodRepository, PeriodService } from '@sme/finance';
+import {
+  AccountRepository,
+  AccountService,
+  JournalRepository,
+  JournalService,
+  PeriodRepository,
+  PeriodService,
+} from '@sme/finance';
+import {
+  JournalEntriesController,
+  TrialBalanceController,
+} from './accounting/journal.controller.js';
 import { FiscalPeriodsController, FiscalYearsController } from './accounting/period.controller.js';
 import {
   AccountRolesController,
   AccountsController,
   ChartTemplatesController,
 } from './accounting/accounting.controller.js';
-import { ACCOUNT_SERVICE, PERIOD_SERVICE } from './accounting/accounting.tokens.js';
+import {
+  ACCOUNT_SERVICE,
+  JOURNAL_SERVICE,
+  PERIOD_SERVICE,
+} from './accounting/accounting.tokens.js';
 import { AuditController } from './audit/audit.controller.js';
 import { AUDIT_QUERY_SERVICE, AUDIT_SERVICE } from './audit/audit.tokens.js';
 import { BRANCH_SERVICE } from './branch/branch.tokens.js';
@@ -136,6 +151,8 @@ export class AppModule {
         ChartTemplatesController,
         FiscalYearsController,
         FiscalPeriodsController,
+        JournalEntriesController,
+        TrialBalanceController,
         PartiesController,
         SettingsController,
         ModulesController,
@@ -215,6 +232,33 @@ export class AppModule {
           inject: [IDENTITY_SERVICE, AUDIT_SERVICE],
           useFactory: (identity: IdentityService, audit: AuditService) =>
             new AccountService(new AccountRepository(), new OutboxWriter(), identity, audit),
+        },
+        {
+          provide: JOURNAL_SERVICE,
+          inject: [
+            ACCOUNT_SERVICE,
+            PERIOD_SERVICE,
+            SETTINGS_SERVICE,
+            IDENTITY_SERVICE,
+            AUDIT_SERVICE,
+          ],
+          useFactory: (
+            accounts: AccountService,
+            periods: PeriodService,
+            settings: SettingsService,
+            identity: IdentityService,
+            audit: AuditService,
+          ) =>
+            new JournalService(
+              new JournalRepository(),
+              new AccountRepository(),
+              accounts,
+              periods,
+              settings,
+              new OutboxWriter(),
+              identity,
+              audit,
+            ),
         },
         {
           provide: PERIOD_SERVICE,

@@ -85,6 +85,10 @@ Failures retry with exponential backoff; after the maximum attempts the event is
 
 Per-aggregate ordering is preserved by `aggregate_id` + monotonically increasing `sequence`; consumers that need strict order process by aggregate. Global ordering is not guaranteed and must not be assumed.
 
+## Ledger (P2-LN03)
+
+`JournalPosted {entryId, sourceType, sourceId, purpose}`, `JournalReversed {entryId, reversalOf, reason}` (aggregate `JournalEntry`; the actor is the user, or `system` for automation without one).
+
 ## Fiscal periods (P2-LN02)
 
 `FiscalYearCreated {fiscalYearId, name}` (aggregate `FiscalYear`); `PeriodClosed`, `PeriodLocked {periodId, name}`, `PeriodReopened {periodId, name, reason}` (aggregate `FiscalPeriod`).

@@ -166,6 +166,13 @@ export class AccountRepository {
     return rows.map(toAccount);
   }
 
+  async hasPostings(tx: TenantExecutor, accountId: string): Promise<boolean> {
+    return (
+      (await tx.query('SELECT 1 FROM journal_lines WHERE account_id = $1 LIMIT 1', [accountId]))
+        .rowCount === 1
+    );
+  }
+
   async mappings(tx: TenantExecutor): Promise<MappingRecord[]> {
     return (
       await tx.query<MappingRow>(

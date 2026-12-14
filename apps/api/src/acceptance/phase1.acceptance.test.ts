@@ -118,6 +118,23 @@ describe.skipIf(!testDatabaseUrl)('Phase 1 acceptance', () => {
     ids.periods = (
       await must(call(a, 'POST', '/api/v1/fiscal-years', { startDate: '2026-01-01' }))
     ).periods[0].id;
+    const second = (
+      await must(
+        call(a, 'POST', '/api/v1/accounts', { code: 'ACC2', name: 'Alpha Other', type: 'asset' }),
+      )
+    ).id;
+    ids.journals = (
+      await must(
+        call(a, 'POST', '/api/v1/journal-entries', {
+          date: '2026-01-15',
+          description: 'Alpha opening',
+          lines: [
+            { accountId: ids.accounts, debit: '500' },
+            { accountId: second, credit: '500' },
+          ],
+        }),
+      )
+    ).id;
     ids.parties = (
       await admin.query<{ party_id: string }>('SELECT party_id FROM customers WHERE id = $1', [
         ids.customers,
@@ -167,6 +184,11 @@ describe.skipIf(!testDatabaseUrl)('Phase 1 acceptance', () => {
       '/api/v1/products/:id/archive': { key: 'products' },
       '/api/v1/accounts/:id': { key: 'accounts', body: { name: 'HACKED' } },
       '/api/v1/accounts/:id/archive': { key: 'accounts' },
+      '/api/v1/journal-entries/:id': { key: 'journals' },
+      '/api/v1/journal-entries/:id/reverse': {
+        key: 'journals',
+        body: { reason: 'Probe from org B' },
+      },
       '/api/v1/fiscal-periods/:id/close': { key: 'periods' },
       '/api/v1/fiscal-periods/:id/lock': { key: 'periods' },
       '/api/v1/fiscal-periods/:id/reopen': {

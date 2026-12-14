@@ -119,6 +119,8 @@ export class AccountService {
         'isPostable',
         'is_mapped',
       );
+    if (patch.isPostable === false && (await this.repository.hasPostings(tx, id)))
+      throw rule('The account already has postings.', 'isPostable', 'has_postings');
     await this.repository.update(tx, next);
     const changed = Object.keys(patch).filter(
       (k) =>

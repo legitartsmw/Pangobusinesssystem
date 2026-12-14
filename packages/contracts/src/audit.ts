@@ -20,6 +20,7 @@ export const AUDIT_ENTITY_TYPES = [
   'account_mapping',
   'fiscal_year',
   'fiscal_period',
+  'journal_entry',
 ] as const;
 export const AUDIT_ACTIONS = [
   'created',
@@ -38,6 +39,8 @@ export const AUDIT_ACTIONS = [
   'closed',
   'locked',
   'reopened',
+  'posted',
+  'reversed',
 ] as const;
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

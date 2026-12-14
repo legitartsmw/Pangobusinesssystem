@@ -55,6 +55,8 @@ const COVERED_TENANT_TABLES = [
   'fiscal_years',
   'fiscal_periods',
   'period_reopenings',
+  'journal_entries',
+  'journal_lines',
 ];
 
 describe.skipIf(!testDatabaseUrl)('tenant isolation (ADR-0003)', () => {

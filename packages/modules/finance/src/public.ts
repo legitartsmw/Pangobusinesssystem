@@ -10,3 +10,9 @@ export { CHART_TEMPLATES } from './chart-templates.js';
 export { PeriodRepository } from './period.repository.js';
 export type { PeriodRecord, PeriodStatus } from './period.repository.js';
 export { PeriodService } from './period.service.js';
+
+// General ledger: journal engine (P2-LN03)
+export { JournalRepository } from './journal.repository.js';
+export type { EntryRecord, JournalOrigin } from './journal.repository.js';
+export { JournalService, toEntryDto } from './journal.service.js';
+export type { PostingLine, PostingRequest, PostingResult } from './journal.service.js';

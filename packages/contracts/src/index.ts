@@ -11,6 +11,7 @@ export * from './audit.js';
 export * from './branch.js';
 export * from './accounting.js';
 export * from './fiscal.js';
+export * from './journal.js';
 export * from './catalogue.js';
 export * from './customer.js';
 export * from './settings.js';
