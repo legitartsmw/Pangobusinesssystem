@@ -31,6 +31,7 @@ export const PERMISSIONS = {
   ACCOUNTING_ACCOUNTS_MANAGE: 'accounting.accounts.manage',
   ACCOUNTING_PERIODS_MANAGE: 'accounting.periods.manage',
   ACCOUNTING_PERIODS_REOPEN: 'accounting.periods.reopen',
+  ACCOUNTING_TAX_MANAGE: 'accounting.tax.manage',
   HR_VIEW: 'hr.view',
   HR_MANAGE: 'hr.manage',
   REPORTS_VIEW: 'reports.view',

@@ -21,6 +21,8 @@ export const AUDIT_ENTITY_TYPES = [
   'fiscal_year',
   'fiscal_period',
   'journal_entry',
+  'tax_rate',
+  'tax_rule',
 ] as const;
 export const AUDIT_ACTIONS = [
   'created',

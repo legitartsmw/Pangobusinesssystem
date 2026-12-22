@@ -56,6 +56,8 @@ const COVERED_TENANT_TABLES = [
   'fiscal_periods',
   'period_reopenings',
   'journal_entries',
+  'tax_rates',
+  'tax_rules',
   'journal_lines',
 ];
 

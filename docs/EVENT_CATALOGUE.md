@@ -57,6 +57,9 @@ Tier-1 = effect already applied in the originating transaction; event announces 
 | StockMoved | inventory | movementId, productId, location, qty, unitCost, type | reorder evaluation |
 | StockAdjusted | inventory | adjustmentId, reason, valueImpact | alerts, anomaly checks |
 | StockBelowReorder | inventory | productId, onHand, reorderLevel | procurement suggestion, alert |
+| TaxRateCreated | finance | taxRateId, code, rateBps | reporting |
+| TaxRateArchived | finance | taxRateId | reporting |
+| TaxRuleCreated | finance | taxRuleId, taxClass, taxRateId | reporting |
 | JournalPosted | finance | entryId, sourceType, sourceId, purpose | reporting projections |
 | JournalReversed | finance | entryId, reversalOf, reason | reporting |
 | PeriodClosed / PeriodReopened | finance | periodId | alerts |

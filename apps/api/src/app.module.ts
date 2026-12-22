@@ -84,12 +84,19 @@ import {
   JournalService,
   PeriodRepository,
   PeriodService,
+  TaxRepository,
+  TaxService,
 } from '@sme/finance';
 import {
   JournalEntriesController,
   TrialBalanceController,
 } from './accounting/journal.controller.js';
 import { FiscalPeriodsController, FiscalYearsController } from './accounting/period.controller.js';
+import {
+  TaxCalculationController,
+  TaxRatesController,
+  TaxRulesController,
+} from './accounting/tax.controller.js';
 import {
   AccountRolesController,
   AccountsController,
@@ -99,6 +106,7 @@ import {
   ACCOUNT_SERVICE,
   JOURNAL_SERVICE,
   PERIOD_SERVICE,
+  TAX_SERVICE,
 } from './accounting/accounting.tokens.js';
 import { AuditController } from './audit/audit.controller.js';
 import { AUDIT_QUERY_SERVICE, AUDIT_SERVICE } from './audit/audit.tokens.js';
@@ -152,6 +160,9 @@ export class AppModule {
         FiscalYearsController,
         FiscalPeriodsController,
         JournalEntriesController,
+        TaxRatesController,
+        TaxRulesController,
+        TaxCalculationController,
         TrialBalanceController,
         PartiesController,
         SettingsController,
@@ -259,6 +270,12 @@ export class AppModule {
               identity,
               audit,
             ),
+        },
+        {
+          provide: TAX_SERVICE,
+          inject: [IDENTITY_SERVICE, AUDIT_SERVICE],
+          useFactory: (identity: IdentityService, audit: AuditService) =>
+            new TaxService(new TaxRepository(), new OutboxWriter(), identity, audit),
         },
         {
           provide: PERIOD_SERVICE,

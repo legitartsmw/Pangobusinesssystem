@@ -135,6 +135,18 @@ describe.skipIf(!testDatabaseUrl)('Phase 1 acceptance', () => {
         }),
       )
     ).id;
+    ids.taxRates = (
+      await must(call(a, 'POST', '/api/v1/tax-rates', { code: 'VAT', name: 'VAT', rateBps: 1650 }))
+    ).id;
+    ids.taxRules = (
+      await must(
+        call(a, 'POST', '/api/v1/tax-rules', {
+          taxClass: null,
+          taxRateId: ids.taxRates,
+          effectiveFrom: '2026-01-01',
+        }),
+      )
+    ).id;
     ids.parties = (
       await admin.query<{ party_id: string }>('SELECT party_id FROM customers WHERE id = $1', [
         ids.customers,
@@ -189,6 +201,9 @@ describe.skipIf(!testDatabaseUrl)('Phase 1 acceptance', () => {
         key: 'journals',
         body: { reason: 'Probe from org B' },
       },
+      '/api/v1/tax-rates/:id': { key: 'taxRates', body: { name: 'HACKED' } },
+      '/api/v1/tax-rates/:id/archive': { key: 'taxRates' },
+      '/api/v1/tax-rules/:id/end': { key: 'taxRules', body: { effectiveTo: '2026-12-31' } },
       '/api/v1/fiscal-periods/:id/close': { key: 'periods' },
       '/api/v1/fiscal-periods/:id/lock': { key: 'periods' },
       '/api/v1/fiscal-periods/:id/reopen': {
