@@ -147,6 +147,16 @@ describe.skipIf(!testDatabaseUrl)('Phase 1 acceptance', () => {
         }),
       )
     ).id;
+    ids.paymentMethods = (
+      await must(
+        call(a, 'POST', '/api/v1/payment-methods', {
+          code: 'CASH',
+          name: 'Cash',
+          kind: 'cash',
+          accountId: ids.accounts,
+        }),
+      )
+    ).id;
     ids.parties = (
       await admin.query<{ party_id: string }>('SELECT party_id FROM customers WHERE id = $1', [
         ids.customers,
@@ -201,6 +211,11 @@ describe.skipIf(!testDatabaseUrl)('Phase 1 acceptance', () => {
         key: 'journals',
         body: { reason: 'Probe from org B' },
       },
+      '/api/v1/payment-methods/:id': {
+        key: 'paymentMethods',
+        body: { name: 'HACKED', accountId: ids.accounts, branchId: null, givesChange: false },
+      },
+      '/api/v1/payment-methods/:id/archive': { key: 'paymentMethods' },
       '/api/v1/tax-rates/:id': { key: 'taxRates', body: { name: 'HACKED' } },
       '/api/v1/tax-rates/:id/archive': { key: 'taxRates' },
       '/api/v1/tax-rules/:id/end': { key: 'taxRules', body: { effectiveTo: '2026-12-31' } },

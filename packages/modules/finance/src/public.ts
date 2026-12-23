@@ -23,3 +23,8 @@ export type { TaxRateRecord, TaxRuleRecord } from './tax.repository.js';
 export { TaxService } from './tax.service.js';
 export type { ResolvedTax } from './tax.service.js';
 export { divRound, taxForLine } from './tax-calculator.js';
+
+// Payment methods (P2-LN05)
+export { PaymentMethodRepository } from './payment-method.repository.js';
+export type { PaymentMethodRecord } from './payment-method.repository.js';
+export { PaymentMethodService } from './payment-method.service.js';

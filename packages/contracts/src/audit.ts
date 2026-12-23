@@ -23,6 +23,7 @@ export const AUDIT_ENTITY_TYPES = [
   'journal_entry',
   'tax_rate',
   'tax_rule',
+  'payment_method',
 ] as const;
 export const AUDIT_ACTIONS = [
   'created',

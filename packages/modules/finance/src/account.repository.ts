@@ -185,7 +185,8 @@ export class AccountRepository {
     return Number(
       (
         await tx.query<{ n: string }>(
-          'SELECT count(*) AS n FROM account_mappings WHERE account_id = $1',
+          `SELECT (SELECT count(*) FROM account_mappings WHERE account_id = $1)
+                + (SELECT count(*) FROM payment_methods WHERE account_id = $1) AS n`,
           [accountId],
         )
       ).rows[0]?.n,

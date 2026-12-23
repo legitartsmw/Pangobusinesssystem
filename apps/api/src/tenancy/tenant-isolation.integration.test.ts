@@ -58,6 +58,7 @@ const COVERED_TENANT_TABLES = [
   'journal_entries',
   'tax_rates',
   'tax_rules',
+  'payment_methods',
   'journal_lines',
 ];
 

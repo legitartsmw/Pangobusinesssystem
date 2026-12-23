@@ -83,6 +83,8 @@ import {
   JournalRepository,
   JournalService,
   PeriodRepository,
+  PaymentMethodRepository,
+  PaymentMethodService,
   PeriodService,
   TaxRepository,
   TaxService,
@@ -92,6 +94,7 @@ import {
   TrialBalanceController,
 } from './accounting/journal.controller.js';
 import { FiscalPeriodsController, FiscalYearsController } from './accounting/period.controller.js';
+import { PaymentMethodsController } from './accounting/payment-method.controller.js';
 import {
   TaxCalculationController,
   TaxRatesController,
@@ -105,6 +108,7 @@ import {
 import {
   ACCOUNT_SERVICE,
   JOURNAL_SERVICE,
+  PAYMENT_METHOD_SERVICE,
   PERIOD_SERVICE,
   TAX_SERVICE,
 } from './accounting/accounting.tokens.js';
@@ -161,6 +165,7 @@ export class AppModule {
         FiscalPeriodsController,
         JournalEntriesController,
         TaxRatesController,
+        PaymentMethodsController,
         TaxRulesController,
         TaxCalculationController,
         TrialBalanceController,
@@ -266,6 +271,18 @@ export class AppModule {
               accounts,
               periods,
               settings,
+              new OutboxWriter(),
+              identity,
+              audit,
+            ),
+        },
+        {
+          provide: PAYMENT_METHOD_SERVICE,
+          inject: [IDENTITY_SERVICE, AUDIT_SERVICE],
+          useFactory: (identity: IdentityService, audit: AuditService) =>
+            new PaymentMethodService(
+              new PaymentMethodRepository(),
+              new AccountRepository(),
               new OutboxWriter(),
               identity,
               audit,
